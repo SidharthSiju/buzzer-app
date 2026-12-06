@@ -5,6 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#161a5c">
   <title>Quiz Buzzer</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/icons/favicon-32.png" sizes="32x32">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Buzzer">
   <link rel="preload" href="/fonts/big-shoulders-display-latin-900-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/style.css">
 </head>
@@ -28,6 +35,10 @@
     </form>
     <div class="divider"><span>or</span></div>
     <button class="block" id="showAdminBtn" type="button">Log in as admin</button>
+    <div id="installBox" class="install hidden">
+      <button class="linkish" id="installBtn" type="button">📲 Install the app on this device</button>
+      <p class="muted hidden" id="installHint"></p>
+    </div>
   </section>
 
   <!-- Admin login -->
@@ -82,5 +93,6 @@
 
 <script src="/js/stomp.umd.min.js"></script>
 <script src="/js/player.js"></script>
+<script src="/js/pwa.js"></script>
 </body>
 </html>

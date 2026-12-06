@@ -17,6 +17,18 @@ Without Firebase credentials the app keeps player accounts **in memory** (fine f
 
 If you don't set `ADMIN_PASSWORD`, the app generates a random one at startup and prints it in the log.
 
+## Install as an app (PWA)
+
+The buzzer is a Progressive Web App, so players can put it on their home screen and it opens full-screen like a normal app.
+
+- **Android (Chrome, Edge, Samsung Internet):** an **Install the app on this device** link appears under the login buttons (or use the browser menu > *Install app*).
+- **iPhone / iPad (Safari):** Share button > **Add to Home Screen** (the login page shows this hint on iOS).
+- **Laptop (Chrome / Edge):** the install icon in the address bar.
+
+Installing needs **https** (Render) or `http://localhost`. On a plain `http://192.168.x.x` LAN address the app still works but can't be installed.
+
+What the service worker (`static/sw.js`) does: caches the pages, CSS, JS, fonts and icons so they open instantly, and shows a "You're offline" page when there's no connection. It always tries the network first, so a new deploy shows up right away. API calls and the WebSocket are never cached. **When you change files in `static/`, bump `CACHE_VERSION` in `sw.js`** so phones drop the old copies.
+
 ## Firebase setup (one time)
 
 1. [Firebase console](https://console.firebase.google.com) > your project > **Build > Firestore Database > Create database** (Native mode, any region close to your server).

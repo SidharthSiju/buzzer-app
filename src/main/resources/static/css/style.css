@@ -52,7 +52,13 @@ body {
   overflow-x: hidden;
 }
 
-.wrap { max-width: 640px; margin: 0 auto; padding: 20px 16px 48px; }
+.wrap {
+  max-width: 640px;
+  margin: 0 auto;
+  /* keep clear of the notch / home bar when installed as an app */
+  padding: max(20px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+           max(48px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
 .wrap.wide { max-width: 1120px; }
 
 h1 {
@@ -187,6 +193,9 @@ button.small { padding: 7px 12px; font-size: .88rem; border-radius: 10px; }
 
 button.linkish { background: none; color: var(--haze); padding: 8px 0; font-weight: 400; }
 button.linkish:hover { color: var(--ink); filter: none; }
+
+.install { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); text-align: center; }
+.install p { margin: 0; font-size: .92rem; }
 
 /* ------------------------------------------------------------ player buzzer */
 
