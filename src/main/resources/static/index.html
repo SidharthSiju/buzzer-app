@@ -13,7 +13,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Buzzer">
   <link rel="preload" href="/fonts/big-shoulders-display-latin-900-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/style.css?v=4">
 </head>
 <body class="player">
 <div class="wrap">
@@ -73,12 +73,6 @@
       </div>
       <div id="rankText" aria-live="polite"></div>
     </div>
-
-    <div class="card">
-      <h2>Buzz order</h2>
-      <ol id="queueList" class="queue"></ol>
-      <div id="queueEmpty" class="empty">Nobody has buzzed yet.</div>
-    </div>
   </section>
 
   <!-- Ended / logged out -->
@@ -91,8 +85,8 @@
 
 </div>
 
-<script src="/js/stomp.umd.min.js"></script>
-<script src="/js/player.js"></script>
-<script src="/js/pwa.js"></script>
+<script src="/js/stomp.umd.min.js?v=4"></script>
+<script src="/js/player.js?v=4"></script>
+<script src="/js/pwa.js?v=4"></script>
 </body>
 </html>

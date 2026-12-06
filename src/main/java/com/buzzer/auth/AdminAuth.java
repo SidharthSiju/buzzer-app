@@ -30,6 +30,8 @@ public class AdminAuth {
     private final SecureRandom random = new SecureRandom();
     /** token -> expiry (epoch millis) */
     private final Map<String, Long> sessions = new ConcurrentHashMap<>();
+    /** Read-only tokens for the big display screen: token -> expiry (epoch millis) */
+    private final Map<String, Long> displayTokens = new ConcurrentHashMap<>();
 
     public AdminAuth(@Value("${admin.username:admin}") String username,
                      @Value("${admin.password:}") String password) {
@@ -56,23 +58,43 @@ public class AdminAuth {
     }
 
     public boolean isValid(String token) {
-        if (token == null) return false;
-        Long expiry = sessions.get(token);
-        if (expiry == null) return false;
-        if (expiry < System.currentTimeMillis()) {
-            sessions.remove(token);
-            return false;
-        }
-        return true;
+        return check(sessions, token);
     }
 
     public void logout(String token) {
         if (token != null) sessions.remove(token);
     }
 
+    /**
+     * A read-only token for the big display screen. It only lets the screen watch the game,
+     * and it keeps working after the admin logs out (so the projector doesn't go blank).
+     */
+    public String issueDisplayToken() {
+        purgeExpired();
+        String token = newToken();
+        displayTokens.put(token, System.currentTimeMillis() + SESSION_TTL.toMillis());
+        return token;
+    }
+
+    public boolean isValidDisplay(String token) {
+        return check(displayTokens, token);
+    }
+
+    private static boolean check(Map<String, Long> tokens, String token) {
+        if (token == null) return false;
+        Long expiry = tokens.get(token);
+        if (expiry == null) return false;
+        if (expiry < System.currentTimeMillis()) {
+            tokens.remove(token);
+            return false;
+        }
+        return true;
+    }
+
     private void purgeExpired() {
         long now = System.currentTimeMillis();
         sessions.values().removeIf(exp -> exp < now);
+        displayTokens.values().removeIf(exp -> exp < now);
     }
 
     private String newToken() {

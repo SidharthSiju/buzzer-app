@@ -7,21 +7,25 @@
  * Strategy: network first for every page and file (so a new deploy shows up immediately),
  * falling back to the cached copy when offline. API calls and the WebSocket are never cached.
  *
- * Bump CACHE_VERSION whenever you change the files in SHELL.
+ * When you change any file in static/, bump CACHE_VERSION here AND the ?v= number on the
+ * <script>/<link> tags in the .html pages (and in SHELL below), so phones fetch the new copies.
  */
-const CACHE_VERSION = 'buzzer-v1';
+const CACHE_VERSION = 'buzzer-v4';
 
 const SHELL = [
   '/',
   '/index.html',
   '/admin.html',
+  '/display.html',
   '/offline.html',
   '/manifest.json',
-  '/css/style.css',
-  '/js/player.js',
-  '/js/admin.js',
-  '/js/pwa.js',
-  '/js/stomp.umd.min.js',
+  '/css/style.css?v=4',
+  '/js/player.js?v=4',
+  '/js/admin.js?v=4',
+  '/js/display.js?v=4',
+  '/js/pwa.js?v=4',
+  '/js/keepalive.js?v=4',
+  '/js/stomp.umd.min.js?v=4',
   '/fonts/big-shoulders-display-latin-800-normal.woff2',
   '/fonts/big-shoulders-display-latin-900-normal.woff2',
   '/fonts/atkinson-hyperlegible-latin-400-normal.woff2',
@@ -56,8 +60,10 @@ self.addEventListener('fetch', (event) => {
   // live data: always straight to the server, never cached
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/ws-buzzer')) return;
 
+  // Always ask the server (it answers a cheap 304 when nothing changed) instead of letting the
+  // browser's own HTTP cache hand back an old copy of a page or script.
   event.respondWith(
-    fetch(req)
+    fetch(new Request(req.url, { cache: 'no-cache', credentials: 'same-origin' }))
       .then((res) => {
         if (res.ok && res.type === 'basic') {
           const copy = res.clone();

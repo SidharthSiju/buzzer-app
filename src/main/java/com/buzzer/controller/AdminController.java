@@ -50,6 +50,13 @@ public class AdminController {
         return Map.of("status", "ok");
     }
 
+    /** Read-only access for the big display screen (opened from the admin page). */
+    @PostMapping("/display-token")
+    public Map<String, String> displayToken(@RequestHeader(value = HEADER, required = false) String token) {
+        requireAdmin(token);
+        return Map.of("displayToken", adminAuth.issueDisplayToken());
+    }
+
     /** Starts over after "End game": empty lobby, logins open again. */
     @PostMapping("/new-game")
     public Map<String, String> newGame(@RequestHeader(value = HEADER, required = false) String token) {

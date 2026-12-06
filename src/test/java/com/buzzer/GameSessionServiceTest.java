@@ -74,6 +74,26 @@ class GameSessionServiceTest {
     }
 
     @Test
+    void reactionTimeIsMeasuredFromTheQuestionOpening() throws InterruptedException {
+        PlayerInfo a = svc.loginPlayer("a", "A");
+        PlayerInfo b = svc.loginPlayer("b", "B");
+        svc.newRound();
+        Thread.sleep(30);
+        svc.buzz(a.playerToken());
+        Thread.sleep(20);
+        svc.buzz(b.playerToken());
+
+        StateMessage s = svc.snapshot();
+        double first = s.queue().get(0).reactionMs();
+        double second = s.queue().get(1).reactionMs();
+        assertTrue(first >= 30, "first reaction " + first);
+        assertTrue(second >= first + 20, "second reaction " + second);
+        // each value is rounded to 0.1 ms on its own, so the gap may differ from (second - first) by one step
+        double gap = s.queue().get(1).deltaMs();
+        assertTrue(Math.abs(gap - (second - first)) <= 0.11, "gap " + gap + " = difference of reactions");
+    }
+
+    @Test
     void endGameLogsEveryoneOutAndBlocksLoginUntilNewGame() {
         PlayerInfo a = svc.loginPlayer("a", "A");
         svc.newRound();

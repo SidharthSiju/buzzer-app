@@ -14,12 +14,10 @@
 
   var adminToken = load('adminToken');
   var client = null;
-  var pingTimer = null;
   var wakeLock = null;
   var lastQueueLength = 0;
   var lastPlayerKey = null;
   var audioCtx = null;
-  var seenQueue = {};     // ids already on screen: only new ones animate in
   var seenPlayers = null;
   var justCreated = null; // username to slide into the account list
 
@@ -111,6 +109,38 @@
   });
   $('newGameBtn').addEventListener('click', function () {
     api('POST', '/api/admin/new-game').catch(function (err) { alert(err.message); });
+  });
+
+  // ------------------------------------------------------------ display screen
+
+  /** Gets a read-only display token; the display page can watch the game but not change it. */
+  function displayUrl() {
+    return api('POST', '/api/admin/display-token').then(function (b) {
+      return window.location.origin + '/display.html#t=' + encodeURIComponent(b.displayToken);
+    });
+  }
+
+  $('displayBtn').addEventListener('click', function () {
+    // open the window right away (inside the click) so pop-up blockers allow it, then point it at the display
+    var win = window.open('about:blank', 'buzzer-display');
+    displayUrl().then(function (url) {
+      if (win && !win.closed) win.location.href = url; else window.location.href = url;
+    }).catch(function (err) {
+      if (win && !win.closed) win.close();
+      alert(err.message);
+    });
+  });
+
+  $('copyDisplayBtn').addEventListener('click', function () {
+    var btn = $('copyDisplayBtn');
+    displayUrl().then(function (url) {
+      return navigator.clipboard.writeText(url).then(function () {
+        btn.textContent = 'Link copied';
+        setTimeout(function () { btn.textContent = 'Copy display link'; }, 2000);
+      }, function () {
+        prompt('Copy this link and open it on the display device:', url);
+      });
+    }).catch(function (err) { alert(err.message); });
   });
 
   $('logoutBtn').addEventListener('click', function () {
@@ -214,24 +244,7 @@
     $('lockBtn').disabled = state.sessionEnded || !state.roundActive;
     $('endBtn').disabled = state.sessionEnded;
 
-    // queue
-    var list = $('queueList');
-    list.textContent = '';
-    $('queueEmpty').classList.toggle('hidden', state.queue.length > 0);
-    var seenNow = {};
-    state.queue.forEach(function (q, i) {
-      var li = document.createElement('li');
-      if (i === 0) li.className = 'first';
-      if (!seenQueue[q.playerId]) li.classList.add('arrive');
-      seenNow[q.playerId] = true;
-      var rank = document.createElement('span'); rank.className = 'rank'; rank.textContent = q.rank;
-      var name = document.createElement('span'); name.className = 'name'; name.textContent = q.playerName;
-      var delta = document.createElement('span'); delta.className = 'delta';
-      delta.textContent = i === 0 ? 'first' : '+' + q.deltaMs.toFixed(1) + ' ms';
-      li.appendChild(rank); li.appendChild(name); li.appendChild(delta);
-      list.appendChild(li);
-    });
-    seenQueue = seenNow;
+    // the buzz order is shown on the display screen; here we only beep on the first buzz
     if (lastQueueLength === 0 && state.queue.length > 0) beep();
     lastQueueLength = state.queue.length;
 
@@ -274,20 +287,16 @@
 
   // --------------------------------------------------------------- keep-alive
 
+  /** POSTs /api/ping every 10 min (see keepalive.js) so Render doesn't put the server to sleep. */
   function startKeepAlive() {
-    stopKeepAlive();
-    var ping = function () {
-      fetch('/api/ping', { cache: 'no-store' })
-        .then(function () { $('keepAlive').textContent = 'Keep-alive: on'; $('keepAlive').className = 'status live'; })
-        .catch(function () { $('keepAlive').textContent = 'Keep-alive: failing'; $('keepAlive').className = 'status locked'; });
-    };
-    ping();
-    pingTimer = setInterval(ping, 4 * 60 * 1000); // Render sleeps free instances after ~15 min idle
+    BuzzerKeepAlive.start(function (ok) {
+      $('keepAlive').textContent = ok ? 'Keep-alive: on' : 'Keep-alive: retrying';
+      $('keepAlive').className = 'status ' + (ok ? 'live' : 'locked');
+    });
   }
 
   function stopKeepAlive() {
-    if (pingTimer) clearInterval(pingTimer);
-    pingTimer = null;
+    BuzzerKeepAlive.stop();
     $('keepAlive').textContent = 'Keep-alive: off';
     $('keepAlive').className = 'status';
   }

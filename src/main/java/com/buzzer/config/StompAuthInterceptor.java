@@ -19,10 +19,12 @@ import java.util.Set;
 /**
  * Gatekeeper for every STOMP frame sent by a client.
  *
- *  CONNECT   - must carry a valid playerToken (from player login) OR adminToken (from admin login).
+ *  CONNECT   - must carry a valid playerToken (player login), adminToken (admin login)
+ *              or displayToken (read-only big screen, issued from the admin page).
  *  SUBSCRIBE - only the public state topic is allowed.
- *  SEND      - /app/admin/** is admin-only; every SEND re-checks that the token is still valid,
- *              so after logout / end game no stale connection can act.
+ *  SEND      - /app/admin/** is admin-only, /app/buzz is player-only, the display can't send anything.
+ *              Every SEND re-checks that the token is still valid, so after logout / end game
+ *              no stale connection can act.
  */
 @Component
 public class StompAuthInterceptor implements ChannelInterceptor {
@@ -49,10 +51,13 @@ public class StompAuthInterceptor implements ChannelInterceptor {
         if (StompCommand.CONNECT.equals(command)) {
             String adminToken = accessor.getFirstNativeHeader("adminToken");
             String playerToken = accessor.getFirstNativeHeader("playerToken");
+            String displayToken = accessor.getFirstNativeHeader("displayToken");
             if (adminAuth.isValid(adminToken)) {
-                accessor.setUser(new StompPrincipal(adminToken, true));
+                accessor.setUser(new StompPrincipal(adminToken, StompPrincipal.Role.ADMIN));
             } else if (sessionService.validateToken(playerToken) != null) {
-                accessor.setUser(new StompPrincipal(playerToken, false));
+                accessor.setUser(new StompPrincipal(playerToken, StompPrincipal.Role.PLAYER));
+            } else if (adminAuth.isValidDisplay(displayToken)) {
+                accessor.setUser(new StompPrincipal(displayToken, StompPrincipal.Role.DISPLAY));
             } else {
                 throw new MessagingException("Unauthorized: please log in.");
             }
@@ -74,14 +79,14 @@ public class StompAuthInterceptor implements ChannelInterceptor {
             if (user == null || destination == null) {
                 return null;
             }
-            boolean isAdmin = StompPrincipal.isAdmin(user);
             if (destination.startsWith("/app/admin/")) {
-                if (!isAdmin || !adminAuth.isValid(user.getName())) {
+                if (!StompPrincipal.isAdmin(user) || !adminAuth.isValid(user.getName())) {
                     log.warn("Rejected admin message to {}", destination);
                     return null;
                 }
-            } else if (isAdmin || sessionService.validateToken(user.getName()) == null) {
-                return null; // admins don't buzz; revoked player tokens are silently ignored
+            } else if (!StompPrincipal.hasRole(user, StompPrincipal.Role.PLAYER)
+                    || sessionService.validateToken(user.getName()) == null) {
+                return null; // only players buzz; revoked player tokens are silently ignored
             }
             return message;
         }

@@ -23,6 +23,18 @@ class AdminAuthTest {
     }
 
     @Test
+    void displayTokensAreSeparateFromAdminSessions() {
+        AdminAuth auth = new AdminAuth("admin", "s3cret-pass");
+        String admin = auth.login("admin", "s3cret-pass");
+        String display = auth.issueDisplayToken();
+        assertTrue(auth.isValidDisplay(display));
+        assertFalse(auth.isValid(display), "display token can't act as admin");
+        assertFalse(auth.isValidDisplay(admin), "admin token is not a display token");
+        auth.logout(admin);
+        assertTrue(auth.isValidDisplay(display), "display keeps working after the admin logs out");
+    }
+
+    @Test
     void missingPasswordIsNeverEmptyOrGuessable() {
         AdminAuth auth = new AdminAuth("admin", "");
         assertNull(auth.login("admin", ""));

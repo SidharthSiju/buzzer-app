@@ -4,6 +4,7 @@ Quiz buzzer with player and admin logins. Spring Boot 3 (Java 17) + STOMP WebSoc
 
 - **Players:** open `/`, log in with the username and password the admin gave them, get a big buzz button.
 - **Admin:** open `/`, press **Log in as admin**, enter the admin credentials, and you land on `/admin.html`. There you create player accounts, open/lock rounds, kick players and end the game.
+- **Display screen:** on the admin page press **Open display screen** (or **Copy display link** to open it on another device, e.g. the projector laptop or a smart TV browser). It shows the four players' buzzers live: who pressed, their position, their reaction time from the moment you pressed *New question*, and how far behind first they were. The buzz order is only shown here, not on the players' phones or the admin page.
 
 ## Run locally
 
@@ -62,8 +63,8 @@ Accounts are stored in the `players` collection, one document per player (docume
 
 Notes:
 - **Run a single instance.** Accounts are in Firestore, but the live game (who is logged in, buzz order) is in memory, so do not scale out. A restart logs everyone out; players just log in again.
-- On the free tier the server sleeps after ~15 min idle. The admin page pings `/api/ping` every 4 minutes while you're logged in, so open it a few minutes before the event and keep that tab open and the device awake.
-- Optional env vars: `MAX_PLAYERS` (default 30), `ALLOWED_ORIGINS` (default `*`; set to your Render URL to lock down), `FIREBASE_PROJECT_ID`, `FIRESTORE_PLAYERS_COLLECTION` (default `players`).
+- On the free tier the server sleeps after ~15 min without incoming requests. While the **admin page or the display screen** is open, it sends `POST /api/ping` every 10 minutes (retrying after 1 minute if a ping fails, and straight away when a sleeping laptop wakes up), so the server stays awake for the whole competition. Open one of them a few minutes before the event (the first request after a sleep takes ~1 minute) and keep it open with the device awake. The admin page shows *Keep-alive: on* while this is working.
+- Optional env vars: `MAX_PLAYERS` (default 4, the display screen is laid out for 4), `ALLOWED_ORIGINS` (default `*`; set to your Render URL to lock down), `FIREBASE_PROJECT_ID`, `FIRESTORE_PLAYERS_COLLECTION` (default `players`).
 
 ## How it works
 
@@ -73,7 +74,8 @@ Notes:
 | Admin manages accounts | `GET/POST /api/admin/accounts`, `POST /api/admin/accounts/{username}/password`, `DELETE /api/admin/accounts/{username}` (need `X-Admin-Token`) |
 | Player logs in | `POST /api/auth/login {username, password}` checked against the BCrypt hash in Firestore, returns a random `playerToken`. Logging in again from another device signs out the older one |
 | WebSocket | `/ws-buzzer`; STOMP `CONNECT` must carry `playerToken` or `adminToken`, otherwise refused |
-| Buzz | `/app/buzz`; identity comes from the server-side session, never from the message; token re-checked each time |
+| Buzz | `/app/buzz` (players only); identity comes from the server-side session, never from the message; token re-checked each time. Each buzz records its reaction time (since *New question*) and its gap to the first buzz |
+| Display screen | `POST /api/admin/display-token` (admin only) returns a **read-only** token; the admin page opens `/display.html#t=<token>`. STOMP `CONNECT` with `displayToken` can only watch the state, never send. Valid 12 h, and keeps working after the admin logs out |
 | Kick | `/app/admin/kick` signs the player out and blocks that account until the next new game |
 | End game | `/app/admin/end-game` signs everyone out and blocks logins until the admin presses **Start a new game** (`POST /api/admin/new-game`) |
 

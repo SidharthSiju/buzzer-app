@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
@@ -90,8 +91,11 @@ public class AuthController {
 
     // --------------------------------------------------------------------- misc
 
-    /** Hit by the admin dashboard every few minutes so a free Render instance never goes to sleep. */
-    @GetMapping("/ping")
+    /**
+     * Keep-alive: the admin page and the display screen POST here every 10 minutes so a free
+     * Render instance (which sleeps after 15 idle minutes) stays awake during the competition.
+     */
+    @RequestMapping(value = "/ping", method = {RequestMethod.GET, RequestMethod.POST})
     public Map<String, String> ping() {
         return Map.of("status", "ok");
     }

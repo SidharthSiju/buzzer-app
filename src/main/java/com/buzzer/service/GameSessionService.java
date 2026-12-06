@@ -45,8 +45,10 @@ public class GameSessionService {
     private final Set<String> buzzedPlayerIds = new HashSet<>();
     private boolean roundActive = false;
     private boolean sessionEnded = false;
+    /** When the current question's buzzers were opened (System.nanoTime). */
+    private long roundOpenedNanos = System.nanoTime();
 
-    public GameSessionService(@Value("${game.max-players:30}") int maxPlayers) {
+    public GameSessionService(@Value("${game.max-players:4}") int maxPlayers) {
         this.maxPlayers = maxPlayers;
     }
 
@@ -125,6 +127,7 @@ public class GameSessionService {
         queue.clear();
         buzzedPlayerIds.clear();
         roundActive = true;
+        roundOpenedNanos = System.nanoTime();
     }
 
     public synchronized void lockRound() {
@@ -174,13 +177,19 @@ public class GameSessionService {
         long first = queue.isEmpty() ? 0 : queue.get(0).nanos();
         for (int i = 0; i < queue.size(); i++) {
             RawBuzz b = queue.get(i);
-            double deltaMs = Math.round((b.nanos() - first) / 100_000.0) / 10.0; // 0.1 ms steps
-            ranking.add(new BuzzEntry(i + 1, b.playerId(), b.playerName(), deltaMs));
+            double deltaMs = toMs(b.nanos() - first);
+            double reactionMs = toMs(b.nanos() - roundOpenedNanos);
+            ranking.add(new BuzzEntry(i + 1, b.playerId(), b.playerName(), reactionMs, deltaMs));
         }
         return new StateMessage(sessionEnded, roundActive, players, ranking);
     }
 
     // ------------------------------------------------------------------ helpers
+
+    /** Nanoseconds to milliseconds, rounded to 0.1 ms. */
+    private static double toMs(long nanos) {
+        return Math.round(nanos / 100_000.0) / 10.0;
+    }
 
     private Player findByUsername(String username) {
         for (Player p : playersByToken.values()) {

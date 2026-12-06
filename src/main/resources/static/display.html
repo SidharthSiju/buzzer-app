@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#161a5c">
+  <title>Quiz Buzzer - Display</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/icons/favicon-32.png" sizes="32x32">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/big-shoulders-display-latin-900-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/style.css?v=4">
+</head>
+<body class="display">
+
+  <!-- No / expired access -->
+  <section id="screen-noaccess" class="wrap hidden">
+    <div class="card center login-card">
+      <div class="big-emoji">📺</div>
+      <h1 id="noAccessTitle">Display screen</h1>
+      <p class="sub" id="noAccessText">Open this screen from the admin page with the “Open display screen” button.</p>
+    </div>
+  </section>
+
+  <!-- The big screen -->
+  <section id="screen-stage" class="stage hidden">
+    <header class="stage-top">
+      <h1>Quiz Buzzer</h1>
+      <div class="stage-tools">
+        <span id="roundStatus" class="status big">Connecting…</span>
+        <button id="soundBtn" class="small" type="button" aria-pressed="false">🔇 Sound off</button>
+        <button id="fullBtn" class="small" type="button">⛶ Full screen</button>
+      </div>
+    </header>
+
+    <div class="podiums" id="podiums" aria-live="polite"></div>
+  </section>
+
+<script src="/js/stomp.umd.min.js?v=4"></script>
+<script src="/js/keepalive.js?v=4"></script>
+<script src="/js/display.js?v=4"></script>
+<script src="/js/pwa.js?v=4"></script>
+</body>
+</html>

@@ -191,7 +191,6 @@
 
   var lastState = null;
   var lastRankText = '';
-  var seenQueue = {};   // playerIds already shown in the queue, so only new buzzes slide in
 
   function buzz() {
     if (!client || !client.connected || pending) return;
@@ -260,28 +259,6 @@
     }
 
     setStatus(state.roundActive ? 'Buzzers open' : 'Locked', state.roundActive ? 'live' : 'locked');
-    renderQueue(state.queue);
-  }
-
-  function renderQueue(queue) {
-    var list = $('queueList');
-    list.textContent = '';
-    $('queueEmpty').classList.toggle('hidden', queue.length > 0);
-    var seen = {};
-    queue.forEach(function (q, i) {
-      var li = document.createElement('li');
-      if (i === 0) li.className = 'first';
-      if (!seenQueue[q.playerId]) li.classList.add('arrive');
-      seen[q.playerId] = true;
-      if (q.playerId === myId) li.classList.add('me');
-      var rank = document.createElement('span'); rank.className = 'rank'; rank.textContent = q.rank;
-      var name = document.createElement('span'); name.className = 'name'; name.textContent = q.playerName;
-      var delta = document.createElement('span'); delta.className = 'delta';
-      delta.textContent = i === 0 ? '' : '+' + q.deltaMs.toFixed(1) + ' ms';
-      li.appendChild(rank); li.appendChild(name); li.appendChild(delta);
-      list.appendChild(li);
-    });
-    seenQueue = seen;
   }
 
   function setStatus(text, cls) {
@@ -300,7 +277,6 @@
     myId = null;
     lastState = null;
     pending = false;
-    seenQueue = {};
     lastRankText = '';
     if (client) { client.deactivate(); client = null; }
     releaseWakeLock();

@@ -14,7 +14,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Buzzer">
   <link rel="preload" href="/fonts/big-shoulders-display-latin-900-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/style.css?v=4">
 </head>
 <body>
 <div class="wrap wide">
@@ -31,9 +31,13 @@
         <h1>Quiz Buzzer <span class="muted">admin</span></h1>
         <span id="connStatus" class="status">Connecting…</span>
         <span id="roundStatus" class="status">–</span>
-        <span id="keepAlive" class="status" title="Pings the server so it never goes to sleep while you are logged in">Keep-alive: off</span>
+        <span id="keepAlive" class="status" title="Pings the server every 10 minutes so it never goes to sleep while this page is open">Keep-alive: off</span>
       </div>
-      <button id="logoutBtn">Log out</button>
+      <div class="controls">
+        <button class="primary" id="displayBtn" type="button" title="Opens the big screen with the four players' buzzers in a new window">📺 Open display screen</button>
+        <button id="copyDisplayBtn" type="button" title="Copy a link to open the display on another device (TV, projector laptop)">Copy display link</button>
+        <button id="logoutBtn" type="button">Log out</button>
+      </div>
     </div>
 
     <div class="grid">
@@ -83,12 +87,6 @@
         </div>
 
         <div class="card">
-          <h2>Buzz order</h2>
-          <ol id="queueList" class="queue"></ol>
-          <div id="queueEmpty" class="empty">Nobody has buzzed yet.</div>
-        </div>
-
-        <div class="card">
           <h2>Players in the game (<span id="playerCount">0</span>)</h2>
           <div id="playerList" class="players"></div>
           <div id="playerEmpty" class="empty">Nobody has logged in yet.</div>
@@ -99,8 +97,9 @@
 
 </div>
 
-<script src="/js/stomp.umd.min.js"></script>
-<script src="/js/admin.js"></script>
-<script src="/js/pwa.js"></script>
+<script src="/js/stomp.umd.min.js?v=4"></script>
+<script src="/js/keepalive.js?v=4"></script>
+<script src="/js/admin.js?v=4"></script>
+<script src="/js/pwa.js?v=4"></script>
 </body>
 </html>
