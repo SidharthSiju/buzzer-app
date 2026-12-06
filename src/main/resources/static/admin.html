@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Quiz Buzzer - Admin</title>
+  <link rel="preload" href="/fonts/big-shoulders-display-latin-900-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="wrap wide">
+
+  <!-- Shown only while the stored admin token is being checked -->
+  <section id="screen-checking" class="card center" style="max-width:420px;margin:60px auto">
+    <p class="sub" style="margin:0">Checking your admin login…</p>
+  </section>
+
+  <!-- Dashboard -->
+  <section id="screen-dash" class="hidden">
+    <div class="topbar">
+      <div>
+        <h1>Quiz Buzzer <span class="muted">admin</span></h1>
+        <span id="connStatus" class="status">Connecting…</span>
+        <span id="roundStatus" class="status">–</span>
+        <span id="keepAlive" class="status" title="Pings the server so it never goes to sleep while you are logged in">Keep-alive: off</span>
+      </div>
+      <button id="logoutBtn">Log out</button>
+    </div>
+
+    <div class="grid">
+      <!-- Left: player accounts -->
+      <div>
+        <div class="card hidden" id="endedCard">
+          <h2>Game ended</h2>
+          <p class="sub">Everyone has been logged out. Players can't log in until you start a new game.</p>
+          <button class="primary block" id="newGameBtn">Start a new game</button>
+        </div>
+
+        <div class="card">
+          <h2>Add a player account</h2>
+          <form id="addForm" autocomplete="off">
+            <label for="newUsername">Username</label>
+            <input id="newUsername" type="text" autocapitalize="none" spellcheck="false" placeholder="e.g. sara" required>
+            <label for="newDisplayName">Name shown in the game</label>
+            <input id="newDisplayName" type="text" maxlength="20" placeholder="e.g. Sara (optional)">
+            <label for="newPassword">Password</label>
+            <div class="row">
+              <input id="newPassword" type="text" minlength="6" placeholder="at least 6 characters" required>
+              <button type="button" id="genPwBtn" title="Generate a random password">🎲</button>
+            </div>
+            <button class="primary block" id="addBtn" type="submit">Create account</button>
+            <p class="error" id="addError" role="alert"></p>
+            <p class="okmsg" id="addOk" role="status"></p>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>Player accounts (<span id="accountCount">0</span>)</h2>
+          <div id="accountList" class="accounts"></div>
+          <div id="accountEmpty" class="empty">No player accounts yet. Add one above.</div>
+          <p class="error" id="accountError" role="alert"></p>
+        </div>
+      </div>
+
+      <!-- Right: controls + results -->
+      <div>
+        <div class="card">
+          <h2>Round</h2>
+          <div class="controls">
+            <button class="ok" id="newRoundBtn">▶ New question (open buzzers)</button>
+            <button id="lockBtn">⏸ Lock buzzers</button>
+            <button class="danger" id="endBtn">End game &amp; log everyone out</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Buzz order</h2>
+          <ol id="queueList" class="queue"></ol>
+          <div id="queueEmpty" class="empty">Nobody has buzzed yet.</div>
+        </div>
+
+        <div class="card">
+          <h2>Players in the game (<span id="playerCount">0</span>)</h2>
+          <div id="playerList" class="players"></div>
+          <div id="playerEmpty" class="empty">Nobody has logged in yet.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script src="/js/stomp.umd.min.js"></script>
+<script src="/js/admin.js"></script>
+</body>
+</html>

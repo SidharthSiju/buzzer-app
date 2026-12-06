@@ -19,28 +19,42 @@ class GameSessionServiceTest {
     }
 
     @Test
-    void joinNeedsCorrectCode() {
-        assertThrows(GameException.class, () -> svc.registerPlayer("WRONG1", "Sara"));
-        PlayerInfo p = svc.registerPlayer(svc.getCurrentJoinCode().toLowerCase(), "Sara");
+    void loginGivesTokenAndShowsPlayer() {
+        PlayerInfo p = svc.loginPlayer("sara", "Sara");
         assertEquals("Sara", p.playerName());
         assertNotNull(svc.validateToken(p.playerToken()));
+        assertEquals(1, svc.snapshot().players().size());
+        assertTrue(svc.onlineUsernames().contains("sara"));
     }
 
     @Test
-    void rejectsDuplicateNamesAndFullGame() {
-        String code = svc.getCurrentJoinCode();
-        svc.registerPlayer(code, "Sara");
-        assertThrows(GameException.class, () -> svc.registerPlayer(code, "sara"));
-        svc.registerPlayer(code, "A");
-        svc.registerPlayer(code, "B");
-        assertThrows(GameException.class, () -> svc.registerPlayer(code, "C"));
+    void sameAccountLoggingInAgainReplacesOldSessionButKeepsPlace() {
+        PlayerInfo first = svc.loginPlayer("sara", "Sara");
+        svc.newRound();
+        assertTrue(svc.buzz(first.playerToken()));
+
+        PlayerInfo second = svc.loginPlayer("sara", "Sara");
+        assertNull(svc.validateToken(first.playerToken()), "old device signed out");
+        assertNotNull(svc.validateToken(second.playerToken()));
+        assertEquals(first.playerId(), second.playerId());
+        assertEquals(1, svc.snapshot().players().size());
+        assertEquals(1, svc.snapshot().queue().size(), "buzz kept");
+        assertFalse(svc.buzz(second.playerToken()), "still only one buzz per round");
+    }
+
+    @Test
+    void gameFullOnlyCountsDifferentAccounts() {
+        svc.loginPlayer("a", "A");
+        svc.loginPlayer("b", "B");
+        svc.loginPlayer("c", "C");
+        assertThrows(GameException.class, () -> svc.loginPlayer("d", "D"));
+        assertNotNull(svc.loginPlayer("a", "A"), "re-login of an existing player is fine");
     }
 
     @Test
     void buzzRankingOnlyOncePerRoundAndOnlyWhenOpen() {
-        String code = svc.getCurrentJoinCode();
-        PlayerInfo a = svc.registerPlayer(code, "A");
-        PlayerInfo b = svc.registerPlayer(code, "B");
+        PlayerInfo a = svc.loginPlayer("a", "A");
+        PlayerInfo b = svc.loginPlayer("b", "B");
 
         assertFalse(svc.buzz(a.playerToken()), "round not open yet");
         svc.newRound();
@@ -60,32 +74,45 @@ class GameSessionServiceTest {
     }
 
     @Test
-    void endGameLogsEveryoneOutAndKillsCode() {
-        String code = svc.getCurrentJoinCode();
-        PlayerInfo a = svc.registerPlayer(code, "A");
+    void endGameLogsEveryoneOutAndBlocksLoginUntilNewGame() {
+        PlayerInfo a = svc.loginPlayer("a", "A");
         svc.newRound();
         svc.endGame();
 
         assertNull(svc.validateToken(a.playerToken()));
         assertFalse(svc.buzz(a.playerToken()));
-        assertNull(svc.getCurrentJoinCode());
-        assertThrows(GameException.class, () -> svc.registerPlayer(code, "Late"));
+        assertThrows(GameException.class, () -> svc.loginPlayer("a", "A"));
         assertTrue(svc.snapshot().sessionEnded());
 
-        String fresh = svc.newGame();
-        assertNotEquals(code, fresh);
+        svc.newGame();
         assertFalse(svc.snapshot().sessionEnded());
+        assertNotNull(svc.loginPlayer("a", "A"));
     }
 
     @Test
-    void kickRemovesPlayerAndTheirBuzz() {
-        String code = svc.getCurrentJoinCode();
-        PlayerInfo a = svc.registerPlayer(code, "A");
+    void kickRemovesPlayerAndBlocksThemUntilNewGame() {
+        PlayerInfo a = svc.loginPlayer("a", "A");
         svc.newRound();
         svc.buzz(a.playerToken());
         svc.kickPlayer(a.playerId());
         assertNull(svc.validateToken(a.playerToken()));
         assertTrue(svc.snapshot().queue().isEmpty());
         assertTrue(svc.snapshot().players().isEmpty());
+        assertThrows(GameException.class, () -> svc.loginPlayer("a", "A"));
+
+        svc.newGame();
+        assertNotNull(svc.loginPlayer("a", "A"));
+    }
+
+    @Test
+    void logoutAndAccountRemoval() {
+        PlayerInfo a = svc.loginPlayer("a", "A");
+        PlayerInfo b = svc.loginPlayer("b", "B");
+        assertTrue(svc.logoutToken(a.playerToken()));
+        assertFalse(svc.logoutToken(a.playerToken()));
+        assertNotNull(svc.loginPlayer("a", "A"), "logout is not a kick");
+
+        svc.removeUsername("b");
+        assertNull(svc.validateToken(b.playerToken()));
     }
 }

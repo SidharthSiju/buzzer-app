@@ -5,3 +5,7 @@ target/
 .project
 .settings/
 *.iml
+
+# Firebase service-account keys - never commit these
+*firebase-adminsdk*.json
+service-account*.json

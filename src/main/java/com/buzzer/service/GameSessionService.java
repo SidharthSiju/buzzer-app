@@ -8,42 +8,39 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
 /**
- * Holds the entire game in memory: join code, players, buzz queue, round state.
+ * Holds the live game in memory: who is logged in, the buzz queue and the round state.
+ * Player accounts themselves live in the account store (Firestore); this class only
+ * tracks which accounts are currently in the game.
  *
  * Every public method is synchronized. With a handful of players this is more than
  * fast enough and it keeps the buzz ordering simple and obviously correct.
  *
- * NOTE: because state lives in memory, run exactly ONE instance of this app.
+ * NOTE: because game state lives in memory, run exactly ONE instance of this app.
  */
 @Service
 public class GameSessionService {
 
-    // No 0/O/1/I so codes are easy to read aloud
-    private static final String ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    private static final int CODE_LENGTH = 6;
-    private static final int MAX_NAME_LENGTH = 20;
+    /** A logged-in player. {@code username} is the account it belongs to. */
+    private record Player(String playerId, String username, String name, String token) {
+    }
 
     private record RawBuzz(String playerId, String playerName, long nanos) {
     }
 
-    private final SecureRandom random = new SecureRandom();
     private final int maxPlayers;
 
-    private String currentJoinCode;
-    private final Map<String, PlayerInfo> playersByToken = new LinkedHashMap<>();
+    private final Map<String, Player> playersByToken = new LinkedHashMap<>();
+    /** Usernames the admin removed from the current game; cleared when a new game starts. */
+    private final Set<String> kickedUsernames = new HashSet<>();
     private final List<RawBuzz> queue = new ArrayList<>();
     private final Set<String> buzzedPlayerIds = new HashSet<>();
     private boolean roundActive = false;
@@ -51,53 +48,73 @@ public class GameSessionService {
 
     public GameSessionService(@Value("${game.max-players:30}") int maxPlayers) {
         this.maxPlayers = maxPlayers;
-        this.currentJoinCode = newCode();
-    }
-
-    // ---------------------------------------------------------------- join code
-
-    public synchronized String getCurrentJoinCode() {
-        return currentJoinCode;
-    }
-
-    /** New code for latecomers; existing players stay logged in. */
-    public synchronized String rotateJoinCode() {
-        currentJoinCode = newCode();
-        sessionEnded = false;
-        return currentJoinCode;
     }
 
     // ------------------------------------------------------------------ players
 
-    public synchronized PlayerInfo registerPlayer(String joinCode, String rawName) {
-        if (currentJoinCode == null || joinCode == null
-                || !constantTimeEquals(currentJoinCode, joinCode.trim().toUpperCase(Locale.ROOT))) {
-            throw new GameException(HttpStatus.UNAUTHORIZED, "Invalid or expired QR code.");
+    /**
+     * Puts an authenticated account into the game and returns its new session token.
+     * If the same account is already logged in (e.g. on another phone), that older
+     * session is signed out and the player keeps their place and buzz.
+     */
+    public synchronized PlayerInfo loginPlayer(String username, String displayName) {
+        if (sessionEnded) {
+            throw new GameException(HttpStatus.FORBIDDEN, "No game is running right now. Wait for the host to start one.");
         }
-        String name = cleanName(rawName);
-        if (playersByToken.size() >= maxPlayers) {
-            throw new GameException(HttpStatus.CONFLICT, "This game is full.");
+        if (kickedUsernames.contains(username)) {
+            throw new GameException(HttpStatus.FORBIDDEN, "The host removed you from this game.");
         }
-        for (PlayerInfo p : playersByToken.values()) {
-            if (p.playerName().equalsIgnoreCase(name)) {
-                throw new GameException(HttpStatus.CONFLICT, "That name is already taken. Pick another one.");
+        Player existing = findByUsername(username);
+        String playerId;
+        if (existing != null) {
+            playersByToken.remove(existing.token());
+            playerId = existing.playerId();
+        } else {
+            if (playersByToken.size() >= maxPlayers) {
+                throw new GameException(HttpStatus.CONFLICT, "This game is full.");
             }
+            playerId = "P-" + UUID.randomUUID().toString().substring(0, 8);
         }
         String token = UUID.randomUUID().toString();
-        String playerId = "P-" + UUID.randomUUID().toString().substring(0, 6);
-        PlayerInfo player = new PlayerInfo(playerId, name, token);
-        playersByToken.put(token, player);
-        return player;
+        playersByToken.put(token, new Player(playerId, username, displayName, token));
+        return new PlayerInfo(playerId, displayName, token);
     }
 
     public synchronized PlayerInfo validateToken(String token) {
-        return token == null ? null : playersByToken.get(token);
+        Player p = token == null ? null : playersByToken.get(token);
+        return p == null ? null : new PlayerInfo(p.playerId(), p.name(), p.token());
     }
 
+    /** Player pressed "Log out". They can log in again later. */
+    public synchronized boolean logoutToken(String token) {
+        Player p = token == null ? null : playersByToken.remove(token);
+        if (p == null) return false;
+        removeFromQueue(p.playerId());
+        return true;
+    }
+
+    /** Admin removed the player: signed out and blocked until the next new game. */
     public synchronized void kickPlayer(String playerId) {
+        for (Player p : playersByToken.values()) {
+            if (p.playerId().equals(playerId)) kickedUsernames.add(p.username());
+        }
         playersByToken.values().removeIf(p -> p.playerId().equals(playerId));
-        queue.removeIf(b -> b.playerId().equals(playerId));
-        buzzedPlayerIds.remove(playerId);
+        removeFromQueue(playerId);
+    }
+
+    /** Signs an account out of the game (used when the admin deletes the account). */
+    public synchronized void removeUsername(String username) {
+        Player p = findByUsername(username);
+        if (p != null) {
+            playersByToken.remove(p.token());
+            removeFromQueue(p.playerId());
+        }
+    }
+
+    public synchronized Set<String> onlineUsernames() {
+        Set<String> result = new HashSet<>();
+        playersByToken.values().forEach(p -> result.add(p.username()));
+        return result;
     }
 
     // ------------------------------------------------------------------- rounds
@@ -117,42 +134,41 @@ public class GameSessionService {
     /** @return true if the buzz was accepted and added to the queue. */
     public synchronized boolean buzz(String token) {
         long arrival = System.nanoTime();
-        PlayerInfo player = validateToken(token);
+        Player player = token == null ? null : playersByToken.get(token);
         if (player == null || !roundActive || !buzzedPlayerIds.add(player.playerId())) {
             return false;
         }
-        queue.add(new RawBuzz(player.playerId(), player.playerName(), arrival));
+        queue.add(new RawBuzz(player.playerId(), player.name(), arrival));
         return true;
     }
 
     // ----------------------------------------------------------------- end game
 
-    /** Logs everyone out and invalidates the QR code. */
+    /** Logs everyone out; nobody can log in until the admin starts a new game. */
     public synchronized void endGame() {
         playersByToken.clear();
+        kickedUsernames.clear();
         queue.clear();
         buzzedPlayerIds.clear();
         roundActive = false;
-        currentJoinCode = null;
         sessionEnded = true;
     }
 
-    /** Fresh game: new code, nobody joined, buzzers locked. */
-    public synchronized String newGame() {
+    /** Fresh game: nobody logged in, buzzers locked, logins open again. */
+    public synchronized void newGame() {
         playersByToken.clear();
+        kickedUsernames.clear();
         queue.clear();
         buzzedPlayerIds.clear();
         roundActive = false;
         sessionEnded = false;
-        currentJoinCode = newCode();
-        return currentJoinCode;
     }
 
     // -------------------------------------------------------------------- state
 
     public synchronized StateMessage snapshot() {
         List<PlayerView> players = playersByToken.values().stream()
-                .map(p -> new PlayerView(p.playerId(), p.playerName()))
+                .map(p -> new PlayerView(p.playerId(), p.name()))
                 .toList();
         List<BuzzEntry> ranking = new ArrayList<>();
         long first = queue.isEmpty() ? 0 : queue.get(0).nanos();
@@ -166,29 +182,15 @@ public class GameSessionService {
 
     // ------------------------------------------------------------------ helpers
 
-    private String newCode() {
-        StringBuilder sb = new StringBuilder(CODE_LENGTH);
-        for (int i = 0; i < CODE_LENGTH; i++) {
-            sb.append(ALPHABET.charAt(random.nextInt(ALPHABET.length())));
+    private Player findByUsername(String username) {
+        for (Player p : playersByToken.values()) {
+            if (p.username().equals(username)) return p;
         }
-        return sb.toString();
+        return null;
     }
 
-    private static String cleanName(String raw) {
-        String name = raw == null ? "" : raw.trim().replaceAll("\\s+", " ");
-        if (name.isEmpty()) {
-            throw new GameException(HttpStatus.BAD_REQUEST, "Please enter your name.");
-        }
-        if (name.codePointCount(0, name.length()) > MAX_NAME_LENGTH) {
-            throw new GameException(HttpStatus.BAD_REQUEST, "Name is too long (max " + MAX_NAME_LENGTH + " characters).");
-        }
-        if (name.codePoints().anyMatch(Character::isISOControl)) {
-            throw new GameException(HttpStatus.BAD_REQUEST, "Name contains invalid characters.");
-        }
-        return name;
-    }
-
-    private static boolean constantTimeEquals(String a, String b) {
-        return MessageDigest.isEqual(a.getBytes(StandardCharsets.UTF_8), b.getBytes(StandardCharsets.UTF_8));
+    private void removeFromQueue(String playerId) {
+        queue.removeIf(b -> b.playerId().equals(playerId));
+        buzzedPlayerIds.remove(playerId);
     }
 }

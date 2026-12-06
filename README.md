@@ -1,40 +1,72 @@
 # Quiz Buzzer
 
-QR-join quiz buzzer. Spring Boot 3 (Java 17) + STOMP WebSocket backend that also serves a plain HTML/JS frontend (no build step).
+Quiz buzzer with player and admin logins. Spring Boot 3 (Java 17) + STOMP WebSocket backend that also serves a plain HTML/JS frontend (no build step). Player accounts are stored in **Firebase Firestore**.
 
-- Players: `/` (opened by scanning the host's QR code), enter a name, get a big buzz button.
-- Host: `/host.html`, log in with the host key, show the QR, open/lock rounds, kick players, end the game.
+- **Players:** open `/`, log in with the username and password the admin gave them, get a big buzz button.
+- **Admin:** open `/`, press **Log in as admin**, enter the admin credentials, and you land on `/admin.html`. There you create player accounts, open/lock rounds, kick players and end the game.
 
 ## Run locally
 
 ```bash
-HOST_SECRET=mysecret mvn spring-boot:run     # or run BuzzerApplication from Eclipse
+ADMIN_PASSWORD=mysecret mvn spring-boot:run     # or run BuzzerApplication from Eclipse with that env var
 ```
 
-Open http://localhost:8080/host.html, log in with `mysecret`. Open the join URL (shown under the QR) in other browser windows to test players. For phones on your Wi-Fi, open the host page via your PC's LAN IP (e.g. `http://192.168.1.20:8080/host.html`) so the QR points to an address phones can reach.
+Open http://localhost:8080, press **Log in as admin**, and log in as `admin` / `mysecret`. Create a few player accounts, then log in as those players in other browser windows (or private windows: each tab keeps its own login).
+
+Without Firebase credentials the app keeps player accounts **in memory** (fine for testing, wiped on restart). To test against Firestore locally, also set `GOOGLE_APPLICATION_CREDENTIALS=path/to/service-account.json`.
+
+If you don't set `ADMIN_PASSWORD`, the app generates a random one at startup and prints it in the log.
+
+## Firebase setup (one time)
+
+1. [Firebase console](https://console.firebase.google.com) > your project > **Build > Firestore Database > Create database** (Native mode, any region close to your server).
+2. **Rules tab**: the server uses the Admin SDK, which bypasses rules, so lock out direct browser access completely:
+   ```
+   rules_version = '2';
+   service cloud.firestore {
+     match /databases/{database}/documents {
+       match /{document=**} { allow read, write: if false; }
+     }
+   }
+   ```
+3. **Project settings > Service accounts > Generate new private key**. This downloads a JSON file. Keep it secret and never commit it to git.
+
+Accounts are stored in the `players` collection, one document per player (document id = lower-case username): `username`, `displayName`, `passwordHash` (BCrypt, never the plain password), `createdAt`.
 
 ## Deploy on Render
 
 1. Push this folder to a GitHub repo.
 2. Render: New > Web Service > pick the repo > Runtime: **Docker** (uses the included Dockerfile).
-3. Environment variable: `HOST_SECRET` = a long random string (required).
-4. Deploy. Host page is `https://<your-app>.onrender.com/host.html`.
+3. Environment variables:
+
+| Variable | Value |
+|---|---|
+| `ADMIN_USERNAME` | admin login name (default `admin`) |
+| `ADMIN_PASSWORD` | a long random password (**required**) |
+| `FIREBASE_SERVICE_ACCOUNT` | the **entire contents** of the service-account JSON file (raw JSON or base64) |
+| `ACCOUNT_STORE` | `firestore`, so the app refuses to start rather than silently using memory if the key is missing |
+
+4. Deploy and open `https://<your-app>.onrender.com`.
 
 Notes:
-- **Run a single instance.** All state is in memory, so do not scale out.
-- On the free tier the server sleeps after ~15 min idle and a restart wipes the game. The host page pings `/api/ping` every 4 minutes while logged in, so open it a few minutes before the event and keep that tab open and the device awake.
-- Optional env vars: `MAX_PLAYERS` (default 30), `ALLOWED_ORIGINS` (default `*`; set to your Render URL to lock down).
+- **Run a single instance.** Accounts are in Firestore, but the live game (who is logged in, buzz order) is in memory, so do not scale out. A restart logs everyone out; players just log in again.
+- On the free tier the server sleeps after ~15 min idle. The admin page pings `/api/ping` every 4 minutes while you're logged in, so open it a few minutes before the event and keep that tab open and the device awake.
+- Optional env vars: `MAX_PLAYERS` (default 30), `ALLOWED_ORIGINS` (default `*`; set to your Render URL to lock down), `FIREBASE_PROJECT_ID`, `FIRESTORE_PLAYERS_COLLECTION` (default `players`).
 
 ## How it works
 
 | Step | What happens |
 |---|---|
-| Host opens dashboard | `GET /api/host/join-code` (needs `X-Host-Key`), QR encodes `https://<host>/?code=XXXXXX` |
-| Player scans | `POST /api/join {joinCode, playerName}` returns a random `playerToken` (kept in `sessionStorage`) |
-| WebSocket | `/ws-buzzer`; STOMP `CONNECT` must carry `playerToken` or `hostKey`, otherwise refused |
+| Admin logs in | `POST /api/auth/admin/login {username, password}` checked against `ADMIN_USERNAME`/`ADMIN_PASSWORD`, returns a random `adminToken` (12 h, kept in `sessionStorage`) |
+| Admin manages accounts | `GET/POST /api/admin/accounts`, `POST /api/admin/accounts/{username}/password`, `DELETE /api/admin/accounts/{username}` (need `X-Admin-Token`) |
+| Player logs in | `POST /api/auth/login {username, password}` checked against the BCrypt hash in Firestore, returns a random `playerToken`. Logging in again from another device signs out the older one |
+| WebSocket | `/ws-buzzer`; STOMP `CONNECT` must carry `playerToken` or `adminToken`, otherwise refused |
 | Buzz | `/app/buzz`; identity comes from the server-side session, never from the message; token re-checked each time |
-| End game | `/app/host/end-game` clears all tokens, kills the join code, broadcasts `sessionEnded`; every browser clears its token |
+| Kick | `/app/admin/kick` signs the player out and blocks that account until the next new game |
+| End game | `/app/admin/end-game` signs everyone out and blocks logins until the admin presses **Start a new game** (`POST /api/admin/new-game`) |
+
+Five wrong passwords for the same account (or for the admin) within 10 minutes lock that login for the rest of the 10 minutes.
 
 Buzz order is the order messages arrive at the server (single inbound thread), so it includes network latency differences between phones.
 
-Host messages: `/app/host/new-round`, `/lock`, `/kick`, `/end-game` (host session only).
+Admin messages: `/app/admin/new-round`, `/lock`, `/kick`, `/end-game` (admin session only).
