@@ -10,22 +10,24 @@
  * When you change any file in static/, bump CACHE_VERSION here AND the ?v= number on the
  * <script>/<link> tags in the .html pages (and in SHELL below), so phones fetch the new copies.
  */
-const CACHE_VERSION = 'buzzer-v4';
+const CACHE_VERSION = 'buzzer-v5';
 
 const SHELL = [
   '/',
   '/index.html',
   '/admin.html',
   '/display.html',
+  '/scores.html',
   '/offline.html',
   '/manifest.json',
-  '/css/style.css?v=4',
-  '/js/player.js?v=4',
-  '/js/admin.js?v=4',
-  '/js/display.js?v=4',
-  '/js/pwa.js?v=4',
-  '/js/keepalive.js?v=4',
-  '/js/stomp.umd.min.js?v=4',
+  '/css/style.css?v=5',
+  '/js/player.js?v=5',
+  '/js/admin.js?v=5',
+  '/js/display.js?v=5',
+  '/js/scores.js?v=5',
+  '/js/pwa.js?v=5',
+  '/js/keepalive.js?v=5',
+  '/js/stomp.umd.min.js?v=5',
   '/fonts/big-shoulders-display-latin-800-normal.woff2',
   '/fonts/big-shoulders-display-latin-900-normal.woff2',
   '/fonts/atkinson-hyperlegible-latin-400-normal.woff2',

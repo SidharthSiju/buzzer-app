@@ -16,6 +16,9 @@
   var client = null;
   var wakeLock = null;
   var lastQueueLength = 0;
+  var game = null;               // the live game: players, rounds, scores (from /api/admin/game)
+  var lastScoreVersion = null;   // from the state broadcast; changes when rounds/scores change
+  var scorePromptPending = false; // this admin pressed "Lock buzzers": ask for that round's points
   var lastPlayerKey = null;
   var audioCtx = null;
   var seenPlayers = null;
@@ -101,7 +104,10 @@
   }
 
   $('newRoundBtn').addEventListener('click', function () { initAudio(); send('/app/admin/new-round'); });
-  $('lockBtn').addEventListener('click', function () { send('/app/admin/lock'); });
+  $('lockBtn').addEventListener('click', function () {
+    scorePromptPending = true; // once the lock comes back, the score dialog opens for this round
+    send('/app/admin/lock');
+  });
   $('endBtn').addEventListener('click', function () {
     if (confirm('End the game and log everyone out? Players can log in again once you start a new game.')) {
       send('/app/admin/end-game');
@@ -233,6 +239,151 @@
     return out;
   }
 
+  // ------------------------------------------------------------------ scores
+
+  function loadGame() {
+    return api('GET', '/api/admin/game')
+      .then(function (g) { game = g; $('liveScoresError').textContent = ''; renderLiveScores(); })
+      .catch(function (err) { $('liveScoresError').textContent = err.message; });
+  }
+
+  function playerName(username) {
+    var p = game && game.players.filter(function (x) { return x.username === username; })[0];
+    return p ? p.displayName : username;
+  }
+
+  /** The running score table: one row per question, one column per player, totals at the bottom. */
+  function renderLiveScores() {
+    var table = $('liveScores');
+    table.textContent = '';
+    var has = game && game.rounds.length > 0;
+    table.classList.toggle('hidden', !has);
+    $('liveScoresEmpty').classList.toggle('hidden', has);
+    if (!has) return;
+
+    var head = table.createTHead().insertRow();
+    addCell(head, 'th', 'Question');
+    game.players.forEach(function (p) { addCell(head, 'th', p.displayName).className = 'num'; });
+    addCell(head, 'th', '');
+
+    var body = table.createTBody();
+    game.rounds.forEach(function (r) {
+      var row = body.insertRow();
+      addCell(row, 'th', 'Q' + r.number).scope = 'row';
+      var scored = Object.keys(r.scores).length > 0;
+      game.players.forEach(function (p) {
+        var c = addCell(row, 'td', scored ? String(r.scores[p.username] || 0) : '–');
+        c.className = 'num' + (scored ? '' : ' unscored');
+      });
+      var actions = addCell(row, 'td', '');
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'small' + (scored ? '' : ' primary');
+      btn.textContent = scored ? 'Edit' : 'Add points';
+      btn.addEventListener('click', function () { openScoreDialog(r.number); });
+      actions.appendChild(btn);
+    });
+
+    var foot = table.createTFoot().insertRow();
+    addCell(foot, 'th', 'Total');
+    var best = Math.max.apply(null, game.players.map(function (p) { return game.totals[p.username] || 0; }));
+    game.players.forEach(function (p) {
+      var t = game.totals[p.username] || 0;
+      addCell(foot, 'td', String(t)).className = 'num' + (t === best && t > 0 ? ' leader' : '');
+    });
+    addCell(foot, 'td', '');
+  }
+
+  function addCell(row, tag, text) {
+    var c = document.createElement(tag);
+    c.textContent = text;
+    row.appendChild(c);
+    return c;
+  }
+
+  function ordinal(n) {
+    var s = ['th', 'st', 'nd', 'rd'], v = n % 100;
+    return n + (s[(v - 20) % 10] || s[v] || s[0]);
+  }
+
+  var dialogRound = 0;
+
+  /** Points for one question. Players who buzzed are listed first, in buzz order. */
+  function openScoreDialog(number) {
+    if (!game || !game.rounds[number - 1]) return;
+    var round = game.rounds[number - 1];
+    dialogRound = number;
+    $('scoreDialogTitle').textContent = 'Question ' + number + ' scores';
+    $('scoreDialogSub').textContent = round.buzzes.length
+      ? 'Players who buzzed are listed first, in the order they pressed.'
+      : 'Nobody buzzed on this question.';
+    $('scoreError').textContent = '';
+
+    var byUser = {};
+    round.buzzes.forEach(function (b) { byUser[b.username] = b; });
+    var order = round.buzzes.map(function (b) { return b.username; })
+      .filter(function (u) { return game.players.some(function (p) { return p.username === u; }); });
+    game.players.forEach(function (p) { if (order.indexOf(p.username) < 0) order.push(p.username); });
+
+    var box = $('scoreRows');
+    box.textContent = '';
+    order.forEach(function (username, i) {
+      var b = byUser[username];
+      var row = document.createElement('div'); row.className = 'score-row' + (b && b.rank === 1 ? ' first' : '');
+
+      var who = document.createElement('div'); who.className = 'who';
+      var name = document.createElement('strong'); name.textContent = playerName(username);
+      var buzz = document.createElement('span'); buzz.className = 'buzz-chip' + (b ? '' : ' none');
+      buzz.textContent = b ? ordinal(b.rank) + ' to buzz, ' + (b.reactionMs / 1000).toFixed(2) + ' s' : 'No buzz';
+      who.appendChild(name); who.appendChild(buzz);
+
+      var stepper = document.createElement('div'); stepper.className = 'stepper';
+      var minus = document.createElement('button'); minus.type = 'button'; minus.textContent = '−';
+      minus.setAttribute('aria-label', 'One point less for ' + playerName(username));
+      var input = document.createElement('input');
+      input.type = 'number'; input.inputMode = 'numeric'; input.step = '1'; input.placeholder = '0';
+      input.dataset.username = username;
+      input.setAttribute('aria-label', 'Points for ' + playerName(username));
+      if (round.scores[username] !== undefined) input.value = round.scores[username];
+      var plus = document.createElement('button'); plus.type = 'button'; plus.textContent = '+';
+      plus.setAttribute('aria-label', 'One point more for ' + playerName(username));
+      minus.addEventListener('click', function () { input.value = (parseInt(input.value, 10) || 0) - 1; });
+      plus.addEventListener('click', function () { input.value = (parseInt(input.value, 10) || 0) + 1; });
+      stepper.appendChild(minus); stepper.appendChild(input); stepper.appendChild(plus);
+
+      row.appendChild(who); row.appendChild(stepper);
+      box.appendChild(row);
+      if (i === 0) setTimeout(function () { input.focus(); input.select(); }, 50);
+    });
+
+    var dlg = $('scoreDialog');
+    if (!dlg.open) dlg.showModal();
+  }
+
+  $('scoreSkipBtn').addEventListener('click', function () { $('scoreDialog').close(); });
+
+  $('scoreForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var scores = {};
+    var bad = false;
+    Array.prototype.forEach.call($('scoreRows').querySelectorAll('input'), function (inp) {
+      var v = inp.value.trim();
+      if (v !== '' && !/^-?\d+$/.test(v)) bad = true;
+      scores[inp.dataset.username] = v === '' ? 0 : parseInt(v, 10);
+    });
+    if (bad) { $('scoreError').textContent = 'Points must be whole numbers (negative is fine).'; return; }
+
+    $('scoreSaveBtn').disabled = true;
+    api('PUT', '/api/admin/game/rounds/' + dialogRound + '/scores', { scores: scores })
+      .then(function (g) {
+        game = g;
+        renderLiveScores();
+        $('scoreDialog').close();
+      })
+      .catch(function (err) { $('scoreError').textContent = err.message; })
+      .then(function () { $('scoreSaveBtn').disabled = false; });
+  });
+
   // ------------------------------------------------------------------ render
 
   function render(state) {
@@ -240,7 +391,17 @@
     $('roundStatus').className = 'status ' + (state.sessionEnded ? '' : (state.roundActive ? 'live' : 'locked'));
 
     $('endedCard').classList.toggle('hidden', !state.sessionEnded);
-    $('newRoundBtn').disabled = state.sessionEnded;
+    // a round ends with "Lock buzzers": no new question until the current one is locked
+    $('newRoundBtn').disabled = state.sessionEnded || state.roundActive;
+    $('roundTitle').textContent = state.round === 0 ? 'No question yet'
+      : 'Question ' + state.round + (state.roundActive ? ' is open' : ' is locked');
+
+    if (state.scoreVersion !== lastScoreVersion) {
+      lastScoreVersion = state.scoreVersion;
+      var promptFor = scorePromptPending && !state.roundActive && state.round > 0 ? state.round : 0;
+      if (promptFor) scorePromptPending = false;
+      loadGame().then(function () { if (promptFor) openScoreDialog(promptFor); });
+    }
     $('lockBtn').disabled = state.sessionEnded || !state.roundActive;
     $('endBtn').disabled = state.sessionEnded;
 

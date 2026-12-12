@@ -108,7 +108,7 @@ public class FirestorePlayerAccountStore implements PlayerAccountStore {
 
     /** Wraps any Firestore failure; the cause is the original exception. */
     public static class FirestoreAccessException extends RuntimeException {
-        FirestoreAccessException(Throwable cause) {
+        public FirestoreAccessException(Throwable cause) {
             super("Firestore request failed: " + cause.getMessage(), cause);
         }
     }

@@ -14,7 +14,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Buzzer">
   <link rel="preload" href="/fonts/big-shoulders-display-latin-900-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/css/style.css?v=4">
+  <link rel="stylesheet" href="/css/style.css?v=5">
 </head>
 <body>
 <div class="wrap wide">
@@ -34,6 +34,7 @@
         <span id="keepAlive" class="status" title="Pings the server every 10 minutes so it never goes to sleep while this page is open">Keep-alive: off</span>
       </div>
       <div class="controls">
+        <a class="button" id="scoresLink" href="/scores.html" title="All saved games: view and edit scores">🏆 Scores</a>
         <button class="primary" id="displayBtn" type="button" title="Opens the big screen with the four players' buzzers in a new window">📺 Open display screen</button>
         <button id="copyDisplayBtn" type="button" title="Copy a link to open the display on another device (TV, projector laptop)">Copy display link</button>
         <button id="logoutBtn" type="button">Log out</button>
@@ -45,8 +46,9 @@
       <div>
         <div class="card hidden" id="endedCard">
           <h2>Game ended</h2>
-          <p class="sub">Everyone has been logged out. Players can't log in until you start a new game.</p>
+          <p class="sub">Everyone has been logged out and the game's scores have been saved. Players can't log in until you start a new game.</p>
           <button class="primary block" id="newGameBtn">Start a new game</button>
+          <a class="button block" href="/scores.html" style="margin-top:10px">🏆 View and edit scores</a>
         </div>
 
         <div class="card">
@@ -78,12 +80,22 @@
       <!-- Right: controls + results -->
       <div>
         <div class="card">
-          <h2>Round</h2>
+          <h2 id="roundTitle">Round</h2>
           <div class="controls">
             <button class="ok" id="newRoundBtn">▶ New question (open buzzers)</button>
             <button id="lockBtn">⏸ Lock buzzers</button>
             <button class="danger" id="endBtn">End game &amp; log everyone out</button>
           </div>
+          <p class="hint">A round runs from <em>New question</em> to <em>Lock buzzers</em>. After you lock, you'll be asked for that round's points.</p>
+        </div>
+
+        <div class="card">
+          <h2>This game's scores</h2>
+          <div class="table-scroll">
+            <table class="scores hidden" id="liveScores"></table>
+          </div>
+          <div id="liveScoresEmpty" class="empty">No rounds played yet.</div>
+          <p class="error" id="liveScoresError" role="alert"></p>
         </div>
 
         <div class="card">
@@ -97,9 +109,23 @@
 
 </div>
 
-<script src="/js/stomp.umd.min.js?v=4"></script>
-<script src="/js/keepalive.js?v=4"></script>
-<script src="/js/admin.js?v=4"></script>
-<script src="/js/pwa.js?v=4"></script>
+<!-- Points for one round: opens after "Lock buzzers", or from the score table -->
+<dialog id="scoreDialog" aria-labelledby="scoreDialogTitle">
+  <form id="scoreForm" method="dialog">
+    <h2 id="scoreDialogTitle">Question 1 scores</h2>
+    <p class="sub" id="scoreDialogSub">Enter the points each player gets for this question.</p>
+    <div id="scoreRows" class="score-rows"></div>
+    <p class="error" id="scoreError" role="alert"></p>
+    <div class="dialog-actions">
+      <button type="button" id="scoreSkipBtn">Skip for now</button>
+      <button type="submit" class="primary" id="scoreSaveBtn">Save scores</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="/js/stomp.umd.min.js?v=5"></script>
+<script src="/js/keepalive.js?v=5"></script>
+<script src="/js/admin.js?v=5"></script>
+<script src="/js/pwa.js?v=5"></script>
 </body>
 </html>

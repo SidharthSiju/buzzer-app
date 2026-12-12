@@ -1,5 +1,8 @@
 package com.buzzer.account;
 
+import com.buzzer.score.FirestoreGameRecordStore;
+import com.buzzer.score.GameRecordStore;
+import com.buzzer.score.InMemoryGameRecordStore;
 import com.google.auth.oauth2.GoogleCredentials;
 import com.google.cloud.firestore.Firestore;
 import com.google.firebase.FirebaseApp;
@@ -20,7 +23,7 @@ import java.util.Base64;
 import java.util.Locale;
 
 /**
- * Picks where player accounts are stored.
+ * Picks where player accounts and game scores are stored.
  *
  *  ACCOUNT_STORE=firestore  - always Firestore; startup fails without credentials
  *  ACCOUNT_STORE=memory     - in memory (local testing; lost on restart)
@@ -35,21 +38,27 @@ public class AccountStoreConfig {
 
     private static final Logger log = LoggerFactory.getLogger(AccountStoreConfig.class);
 
+    /** The Firestore connection, or {@code firestore == null} when running in memory. */
+    public record Storage(Firestore firestore) {
+        public boolean inMemory() {
+            return firestore == null;
+        }
+    }
+
     @Bean
-    public PlayerAccountStore playerAccountStore(
+    public Storage storage(
             @Value("${accounts.store:auto}") String mode,
             @Value("${firebase.service-account:}") String serviceAccountJson,
             @Value("${firebase.credentials-file:}") String credentialsFile,
-            @Value("${firebase.project-id:}") String projectId,
-            @Value("${firebase.players-collection:players}") String collection) throws IOException {
+            @Value("${firebase.project-id:}") String projectId) throws IOException {
 
         String m = mode.trim().toLowerCase(Locale.ROOT);
         boolean hasCredentials = !serviceAccountJson.isBlank() || !credentialsFile.isBlank();
 
         if (m.equals("memory") || (m.equals("auto") && !hasCredentials)) {
-            log.warn("Player accounts are stored IN MEMORY and will be lost on restart. "
+            log.warn("Player accounts and game scores are stored IN MEMORY and will be lost on restart. "
                     + "Set FIREBASE_SERVICE_ACCOUNT (or GOOGLE_APPLICATION_CREDENTIALS) to use Firestore.");
-            return new InMemoryPlayerAccountStore();
+            return new Storage(null);
         }
         if (!m.equals("firestore") && !m.equals("auto")) {
             throw new IllegalStateException("ACCOUNT_STORE must be auto, firestore or memory, not '" + mode + "'");
@@ -69,9 +78,23 @@ public class AccountStoreConfig {
         FirebaseApp app = FirebaseApp.getApps().isEmpty()
                 ? FirebaseApp.initializeApp(options.build())
                 : FirebaseApp.getInstance();
-        Firestore firestore = FirestoreClient.getFirestore(app);
+        return new Storage(FirestoreClient.getFirestore(app));
+    }
+
+    @Bean
+    public PlayerAccountStore playerAccountStore(Storage storage,
+            @Value("${firebase.players-collection:players}") String collection) {
+        if (storage.inMemory()) return new InMemoryPlayerAccountStore();
         log.info("Player accounts are stored in Firestore collection '{}'.", collection);
-        return new FirestorePlayerAccountStore(firestore, collection);
+        return new FirestorePlayerAccountStore(storage.firestore(), collection);
+    }
+
+    @Bean
+    public GameRecordStore gameRecordStore(Storage storage,
+            @Value("${firebase.games-collection:games}") String collection) {
+        if (storage.inMemory()) return new InMemoryGameRecordStore();
+        log.info("Game scores are stored in Firestore collection '{}'.", collection);
+        return new FirestoreGameRecordStore(storage.firestore(), collection);
     }
 
     private static InputStream openCredentials(String json, String file) throws IOException {

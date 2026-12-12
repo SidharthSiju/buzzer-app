@@ -3,6 +3,7 @@ package com.buzzer.controller;
 import com.buzzer.config.StompPrincipal;
 import com.buzzer.model.KickRequest;
 import com.buzzer.model.StateMessage;
+import com.buzzer.score.ScoreService;
 import com.buzzer.service.GameSessionService;
 import com.buzzer.service.StatePublisher;
 import org.springframework.messaging.handler.annotation.MessageMapping;
@@ -21,10 +22,12 @@ public class BuzzerController {
 
     private final GameSessionService sessionService;
     private final StatePublisher publisher;
+    private final ScoreService scoreService;
 
-    public BuzzerController(GameSessionService sessionService, StatePublisher publisher) {
+    public BuzzerController(GameSessionService sessionService, StatePublisher publisher, ScoreService scoreService) {
         this.sessionService = sessionService;
         this.publisher = publisher;
+        this.scoreService = scoreService;
     }
 
     /** Client subscribes to /app/state and instantly gets the current state, only for itself. */
@@ -47,14 +50,14 @@ public class BuzzerController {
     @MessageMapping("/admin/new-round")
     public void newRound(Principal principal) {
         if (!isAdmin(principal)) return;
-        sessionService.newRound();
-        publisher.publish();
+        if (sessionService.newRound()) publisher.publish(); // ignored while the previous round is still open
     }
 
     @MessageMapping("/admin/lock")
     public void lock(Principal principal) {
         if (!isAdmin(principal)) return;
-        sessionService.lockRound();
+        // the round just played is added to the game and saved (in the background, buzzes never wait)
+        scoreService.persistInBackground(() -> sessionService.lockRound() == null ? null : sessionService.currentGame());
         publisher.publish();
     }
 
@@ -65,11 +68,11 @@ public class BuzzerController {
         publisher.publish();
     }
 
-    /** "End Game & Log Out Everyone": clears all player sessions and tells every client. */
+    /** "End Game & Log Out Everyone": saves the finished game, clears all player sessions and tells every client. */
     @MessageMapping("/admin/end-game")
     public void endGame(Principal principal) {
         if (!isAdmin(principal)) return;
-        sessionService.endGame();
+        scoreService.persistInBackground(sessionService::endGame);
         publisher.publish(); // sessionEnded = true -> every browser clears its token
     }
 

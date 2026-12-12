@@ -68,6 +68,7 @@ class GameSessionServiceTest {
         assertEquals(0.0, s.queue().get(0).deltaMs());
         assertEquals("A", s.queue().get(1).playerName());
 
+        svc.lockRound();
         svc.newRound();
         assertTrue(svc.snapshot().queue().isEmpty());
         assertTrue(svc.buzz(a.playerToken()), "can buzz again next round");

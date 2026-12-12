@@ -9,5 +9,9 @@ import java.util.List;
 public record StateMessage(boolean sessionEnded,
                            boolean roundActive,
                            List<PlayerView> players,
-                           List<BuzzEntry> queue) {
+                           List<BuzzEntry> queue,
+                           /* current question number while buzzers are open, else the last one played (0 = none yet) */
+                           int round,
+                           /* changes whenever rounds/scores change, so admin pages know to reload the score table */
+                           int scoreVersion) {
 }
