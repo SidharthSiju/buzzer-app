@@ -90,6 +90,14 @@ public class AccountStoreConfig {
     }
 
     @Bean
+    public AvatarStore avatarStore(Storage storage,
+            @Value("${firebase.avatars-collection:avatars}") String collection) {
+        if (storage.inMemory()) return new InMemoryAvatarStore();
+        log.info("Profile photos are stored in Firestore collection '{}'.", collection);
+        return new FirestoreAvatarStore(storage.firestore(), collection);
+    }
+
+    @Bean
     public GameRecordStore gameRecordStore(Storage storage,
             @Value("${firebase.games-collection:games}") String collection) {
         if (storage.inMemory()) return new InMemoryGameRecordStore();

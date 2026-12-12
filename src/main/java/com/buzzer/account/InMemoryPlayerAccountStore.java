@@ -28,8 +28,12 @@ public class InMemoryPlayerAccountStore implements PlayerAccountStore {
 
     @Override
     public boolean updatePasswordHash(String username, String passwordHash) {
-        return accounts.computeIfPresent(username,
-                (k, a) -> new PlayerAccount(a.username(), a.displayName(), passwordHash)) != null;
+        return accounts.computeIfPresent(username, (k, a) -> a.withPasswordHash(passwordHash)) != null;
+    }
+
+    @Override
+    public boolean updatePhotoVersion(String username, Long photoVersion) {
+        return accounts.computeIfPresent(username, (k, a) -> a.withPhotoVersion(photoVersion)) != null;
     }
 
     @Override

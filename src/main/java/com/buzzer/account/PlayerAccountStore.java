@@ -18,6 +18,9 @@ public interface PlayerAccountStore {
     /** @return false if the account does not exist */
     boolean updatePasswordHash(String username, String passwordHash);
 
+    /** Sets or clears ({@code null}) the profile photo version. @return false if the account does not exist */
+    boolean updatePhotoVersion(String username, Long photoVersion);
+
     /** @return false if the account did not exist */
     boolean delete(String username);
 }

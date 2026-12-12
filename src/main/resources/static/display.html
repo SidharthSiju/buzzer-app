@@ -10,7 +10,7 @@
   <link rel="icon" href="/icons/favicon-32.png" sizes="32x32">
   <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
   <link rel="preload" href="/fonts/big-shoulders-display-latin-900-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/css/style.css?v=5">
+  <link rel="stylesheet" href="/css/style.css?v=7">
 </head>
 <body class="display">
 
@@ -35,11 +35,17 @@
     </header>
 
     <div class="podiums" id="podiums" aria-live="polite"></div>
+
+    <!-- Final standings, shown when the scorer finishes a game (until buzzers open again or the scorer hides them) -->
+    <div class="leaderboard hidden" id="leaderboard" aria-live="polite">
+      <h2 class="lb-title">Final standings</h2>
+      <ol class="lb-list" id="lbList"></ol>
+    </div>
   </section>
 
-<script src="/js/stomp.umd.min.js?v=5"></script>
-<script src="/js/keepalive.js?v=5"></script>
-<script src="/js/display.js?v=5"></script>
-<script src="/js/pwa.js?v=5"></script>
+<script src="/js/stomp.umd.min.js?v=7"></script>
+<script src="/js/keepalive.js?v=7"></script>
+<script src="/js/display.js?v=7"></script>
+<script src="/js/pwa.js?v=7"></script>
 </body>
 </html>

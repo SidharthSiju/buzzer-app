@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#161a5c">
-  <title>Quiz Buzzer - Admin</title>
+  <title>Quiz Buzzer - Buzzer admin</title>
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" href="/icons/favicon-32.png" sizes="32x32">
   <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
@@ -14,7 +14,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Buzzer">
   <link rel="preload" href="/fonts/big-shoulders-display-latin-900-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/css/style.css?v=5">
+  <link rel="stylesheet" href="/css/style.css?v=7">
 </head>
 <body>
 <div class="wrap wide">
@@ -28,13 +28,12 @@
   <section id="screen-dash" class="hidden">
     <div class="topbar">
       <div>
-        <h1>Quiz Buzzer <span class="muted">admin</span></h1>
+        <h1>Quiz Buzzer <span class="muted">buzzer admin</span></h1>
         <span id="connStatus" class="status">Connecting…</span>
         <span id="roundStatus" class="status">–</span>
         <span id="keepAlive" class="status" title="Pings the server every 10 minutes so it never goes to sleep while this page is open">Keep-alive: off</span>
       </div>
       <div class="controls">
-        <a class="button" id="scoresLink" href="/scores.html" title="All saved games: view and edit scores">🏆 Scores</a>
         <button class="primary" id="displayBtn" type="button" title="Opens the big screen with the four players' buzzers in a new window">📺 Open display screen</button>
         <button id="copyDisplayBtn" type="button" title="Copy a link to open the display on another device (TV, projector laptop)">Copy display link</button>
         <button id="logoutBtn" type="button">Log out</button>
@@ -46,9 +45,8 @@
       <div>
         <div class="card hidden" id="endedCard">
           <h2>Game ended</h2>
-          <p class="sub">Everyone has been logged out and the game's scores have been saved. Players can't log in until you start a new game.</p>
+          <p class="sub">Everyone has been logged out. Players can't log in until you start a new game.</p>
           <button class="primary block" id="newGameBtn">Start a new game</button>
-          <a class="button block" href="/scores.html" style="margin-top:10px">🏆 View and edit scores</a>
         </div>
 
         <div class="card">
@@ -59,9 +57,16 @@
             <label for="newDisplayName">Name shown in the game</label>
             <input id="newDisplayName" type="text" maxlength="20" placeholder="e.g. Sara (optional)">
             <label for="newPassword">Password</label>
-            <div class="row">
-              <input id="newPassword" type="text" minlength="6" placeholder="at least 6 characters" required>
-              <button type="button" id="genPwBtn" title="Generate a random password">🎲</button>
+            <input id="newPassword" type="text" minlength="6" placeholder="at least 6 characters" autocomplete="new-password" required>
+            <span class="label">Profile photo (optional)</span>
+            <div class="photo-field">
+              <div id="newPhotoPreview" class="photo-preview"></div>
+              <div class="photo-actions">
+                <label class="button small" for="newPhotoInput" id="newPhotoLabel">Add a photo</label>
+                <input id="newPhotoInput" type="file" accept="image/jpeg,image/png" class="visually-hidden">
+                <button type="button" class="small hidden" id="newPhotoClear">Remove</button>
+                <span class="muted photo-note">JPEG or PNG. It's cropped to a square.</span>
+              </div>
             </div>
             <button class="primary block" id="addBtn" type="submit">Create account</button>
             <p class="error" id="addError" role="alert"></p>
@@ -86,16 +91,7 @@
             <button id="lockBtn">⏸ Lock buzzers</button>
             <button class="danger" id="endBtn">End game &amp; log everyone out</button>
           </div>
-          <p class="hint">A round runs from <em>New question</em> to <em>Lock buzzers</em>. After you lock, you'll be asked for that round's points.</p>
-        </div>
-
-        <div class="card">
-          <h2>This game's scores</h2>
-          <div class="table-scroll">
-            <table class="scores hidden" id="liveScores"></table>
-          </div>
-          <div id="liveScoresEmpty" class="empty">No rounds played yet.</div>
-          <p class="error" id="liveScoresError" role="alert"></p>
+          <p class="hint">A question runs from <em>New question</em> to <em>Lock buzzers</em>. Scores are kept separately by the scorer admin.</p>
         </div>
 
         <div class="card">
@@ -109,23 +105,11 @@
 
 </div>
 
-<!-- Points for one round: opens after "Lock buzzers", or from the score table -->
-<dialog id="scoreDialog" aria-labelledby="scoreDialogTitle">
-  <form id="scoreForm" method="dialog">
-    <h2 id="scoreDialogTitle">Question 1 scores</h2>
-    <p class="sub" id="scoreDialogSub">Enter the points each player gets for this question.</p>
-    <div id="scoreRows" class="score-rows"></div>
-    <p class="error" id="scoreError" role="alert"></p>
-    <div class="dialog-actions">
-      <button type="button" id="scoreSkipBtn">Skip for now</button>
-      <button type="submit" class="primary" id="scoreSaveBtn">Save scores</button>
-    </div>
-  </form>
-</dialog>
 
-<script src="/js/stomp.umd.min.js?v=5"></script>
-<script src="/js/keepalive.js?v=5"></script>
-<script src="/js/admin.js?v=5"></script>
-<script src="/js/pwa.js?v=5"></script>
+<script src="/js/stomp.umd.min.js?v=7"></script>
+<script src="/js/keepalive.js?v=7"></script>
+<script src="/js/admin-common.js?v=7"></script>
+<script src="/js/admin.js?v=7"></script>
+<script src="/js/pwa.js?v=7"></script>
 </body>
 </html>

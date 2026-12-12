@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#161a5c">
+  <title>Quiz Buzzer - Scorer</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/icons/favicon-32.png" sizes="32x32">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="preload" href="/fonts/big-shoulders-display-latin-900-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/style.css?v=7">
+</head>
+<body>
+<div class="wrap wide">
+
+  <section id="screen-checking" class="card center" style="max-width:420px;margin:60px auto">
+    <p class="sub" style="margin:0">Checking your admin login…</p>
+  </section>
+
+  <section id="screen-dash" class="hidden">
+    <div class="topbar">
+      <div>
+        <h1>Quiz Buzzer <span class="muted">scorer</span></h1>
+        <span id="saveStatus" class="status" aria-live="polite">No game</span>
+        <span id="keepAlive" class="status" title="Pings the server every 10 minutes so it never goes to sleep while this page is open">Keep-alive: off</span>
+      </div>
+      <div class="controls">
+        <a class="button" href="/scores.html" title="Every scoring game: view and edit">🏆 Score history</a>
+        <button id="displayBtn" type="button" title="Opens the big screen in a new window">📺 Open display screen</button>
+        <button id="copyDisplayBtn" type="button" title="Copy a link to open the display on another device">Copy display link</button>
+        <button id="logoutBtn" type="button">Log out</button>
+      </div>
+    </div>
+
+    <div class="scorer-main">
+
+        <!-- No game: pick players and start -->
+        <div class="card hidden" id="startCard">
+          <h2>Start a scoring game</h2>
+          <p class="sub">Tick the players taking part. Players logged in to the buzzer are ticked for you.</p>
+          <div id="pickList" class="pick-list"></div>
+          <div id="pickEmpty" class="empty hidden">No player accounts yet. The buzzer admin creates them.</div>
+          <button class="primary block" id="startBtn" type="button">Start game</button>
+          <p class="error" id="startError" role="alert"></p>
+        </div>
+
+        <!-- Game in progress -->
+        <div class="card hidden" id="gameCard">
+          <div class="detail-head">
+            <div>
+              <h2 class="detail-title">Game in progress</h2>
+              <p class="muted detail-meta" id="gameMeta"></p>
+            </div>
+          </div>
+          <div id="editor" class="score-editor"></div>
+          <div class="game-actions">
+            <button type="button" id="nextRoundBtn" class="ok hidden">+ Start round 2</button>
+            <span class="spacer"></span>
+            <button type="button" id="finishGameBtn" class="danger">Finish game</button>
+          </div>
+          <p class="hint">Points save automatically as you type. Game totals are worked out when you finish the game.</p>
+          <p class="error" id="gameError" role="alert"></p>
+        </div>
+
+        <!-- Finished: final standings -->
+        <div class="card hidden" id="resultCard">
+          <div class="detail-head">
+            <div>
+              <h2 class="detail-title">Final standings</h2>
+              <p class="muted detail-meta" id="resultMeta"></p>
+            </div>
+            <span class="status" id="displayState"></span>
+          </div>
+          <ol id="standings" class="standings"></ol>
+          <div class="table-scroll" id="resultTable"></div>
+          <div class="game-actions">
+            <button type="button" id="displayToggleBtn">Hide from display</button>
+            <span class="spacer"></span>
+            <a class="button" id="editResultLink" href="/scores.html">Edit in score history</a>
+            <button type="button" class="primary" id="newScoringGameBtn">Start a new game</button>
+          </div>
+          <p class="error" id="resultError" role="alert"></p>
+        </div>
+    </div>
+  </section>
+
+</div>
+
+<script src="/js/keepalive.js?v=7"></script>
+<script src="/js/admin-common.js?v=7"></script>
+<script src="/js/score-editor.js?v=7"></script>
+<script src="/js/scorer.js?v=7"></script>
+<script src="/js/pwa.js?v=7"></script>
+</body>
+</html>

@@ -5,10 +5,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Everything about one game, as stored in Firestore (collection "games", document id = {@link #id()}).
+ * One scoring game, as stored in Firestore (collection "games", document id = {@link #id()}).
+ * A game is made of rounds, each round of questions, each question has points per player.
  *
- * @param status  {@link #IN_PROGRESS} while the game runs, {@link #FINISHED} after "End game"
- * @param totals  username -> total points over all rounds (computed, stored too so the list is cheap)
+ * @param status  {@link #IN_PROGRESS} while the scorer is scoring, {@link #FINISHED} after "Finish game"
+ * @param totals  username -> total over all rounds (computed; the scorer page shows them once the game is finished)
  */
 public record GameRecord(String id,
                          long startedAt,
@@ -37,16 +38,25 @@ public record GameRecord(String id,
         return of(id, startedAt, endedAt, status, players, newRounds);
     }
 
+    public GameRecord finish(long when) {
+        List<RoundRecord> closed = rounds.stream()
+                .map(r -> r.finished() ? r : RoundRecord.of(r.number(), true, r.questions()))
+                .toList();
+        return of(id, startedAt, when, FINISHED, players, closed);
+    }
+
     public boolean inProgress() {
         return IN_PROGRESS.equals(status);
+    }
+
+    public int questionCount() {
+        return rounds.stream().mapToInt(r -> r.questions().size()).sum();
     }
 
     private static Map<String, Integer> computeTotals(List<PlayerRef> players, List<RoundRecord> rounds) {
         Map<String, Integer> totals = new LinkedHashMap<>();
         for (PlayerRef p : players) totals.put(p.username(), 0);
-        for (RoundRecord r : rounds) {
-            r.scores().forEach((user, pts) -> totals.merge(user, pts == null ? 0 : pts, Integer::sum));
-        }
+        for (RoundRecord r : rounds) r.totals().forEach((u, pts) -> totals.merge(u, pts, Integer::sum));
         return totals;
     }
 }

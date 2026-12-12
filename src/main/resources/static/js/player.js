@@ -39,11 +39,16 @@
   // ------------------------------------------------------------------ startup
 
   if (load('adminToken')) {
-    window.location.replace('/admin.html');   // admin already logged in on this tab
+    window.location.replace(adminPage(load('adminRole')));   // admin already logged in on this tab
   } else if (token) {
     startGame();
   } else {
     show('login'); // first load: the marquee bulbs are the entrance
+  }
+
+  /** The buzzer admin and the scorer admin each have their own page. */
+  function adminPage(role) {
+    return role === 'scorer' ? '/scorer.html' : '/admin.html';
   }
 
   function showLogin(dir) {
@@ -119,7 +124,8 @@
     postJson('/api/auth/admin/login', { username: username, password: password })
       .then(function (body) {
         store('adminToken', body.adminToken);
-        window.location.replace('/admin.html');
+        store('adminRole', body.role);
+        window.location.replace(adminPage(body.role)); // buzzer admin or scorer page
       })
       .catch(function (err) {
         $('adminLoginError').textContent = err.message;
@@ -210,6 +216,7 @@
   }
 
   function render(state) {
+    showMyPhoto(state);
     if (!token) return; // late message after logout
     lastState = state;
     pending = false;
@@ -259,6 +266,36 @@
     }
 
     setStatus(state.roundActive ? 'Buzzers open' : 'Locked', state.roundActive ? 'live' : 'locked');
+  }
+
+  /** A round profile picture, or the player's initials when there's no photo. */
+  function avatarEl(url, name, cls) {
+    var el;
+    if (url) {
+      el = document.createElement('img');
+      el.src = url;
+      el.alt = '';
+    } else {
+      el = document.createElement('span');
+      var parts = String(name || '?').trim().split(/\s+/);
+      el.textContent = ((parts[0] || '?').charAt(0) + (parts.length > 1 ? parts[parts.length - 1].charAt(0) : '')).toUpperCase();
+      el.setAttribute('aria-hidden', 'true');
+    }
+    el.className = cls + (url ? '' : ' initials');
+    return el;
+  }
+
+  var myPhotoUrl;
+
+  /** Shows the player's own profile photo next to their name (from the state broadcast). */
+  function showMyPhoto(state) {
+    var me = state.players.filter(function (p) { return p.playerId === myId; })[0];
+    var url = me ? me.photoUrl || null : null;
+    if (url === myPhotoUrl) return;
+    myPhotoUrl = url;
+    var box = $('mePhoto');
+    box.textContent = '';
+    if (me) box.appendChild(avatarEl(url, me.playerName, 'avatar sm'));
   }
 
   function setStatus(text, cls) {

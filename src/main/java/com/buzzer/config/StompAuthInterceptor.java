@@ -52,7 +52,7 @@ public class StompAuthInterceptor implements ChannelInterceptor {
             String adminToken = accessor.getFirstNativeHeader("adminToken");
             String playerToken = accessor.getFirstNativeHeader("playerToken");
             String displayToken = accessor.getFirstNativeHeader("displayToken");
-            if (adminAuth.isValid(adminToken)) {
+            if (adminAuth.hasRole(adminToken, AdminAuth.Role.BUZZER)) { // only the buzzer admin runs the game
                 accessor.setUser(new StompPrincipal(adminToken, StompPrincipal.Role.ADMIN));
             } else if (sessionService.validateToken(playerToken) != null) {
                 accessor.setUser(new StompPrincipal(playerToken, StompPrincipal.Role.PLAYER));
@@ -80,7 +80,7 @@ public class StompAuthInterceptor implements ChannelInterceptor {
                 return null;
             }
             if (destination.startsWith("/app/admin/")) {
-                if (!StompPrincipal.isAdmin(user) || !adminAuth.isValid(user.getName())) {
+                if (!StompPrincipal.isAdmin(user) || !adminAuth.hasRole(user.getName(), AdminAuth.Role.BUZZER)) {
                     log.warn("Rejected admin message to {}", destination);
                     return null;
                 }

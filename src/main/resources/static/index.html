@@ -13,7 +13,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Buzzer">
   <link rel="preload" href="/fonts/big-shoulders-display-latin-900-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/css/style.css?v=5">
+  <link rel="stylesheet" href="/css/style.css?v=7">
 </head>
 <body class="player">
 <div class="wrap">
@@ -44,7 +44,7 @@
   <!-- Admin login -->
   <section id="screen-admin-login" class="card login-card hidden">
     <h1>Admin login</h1>
-    <p class="sub">For the quiz host only.</p>
+    <p class="sub">For the buzzer admin and the scorer. Your login takes you to your own page.</p>
     <form id="adminLoginForm" autocomplete="on">
       <label for="adminUserInput">Admin username</label>
       <input id="adminUserInput" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required>
@@ -59,7 +59,7 @@
   <!-- Game -->
   <section id="screen-game" class="hidden">
     <div class="topbar">
-      <strong id="meName"></strong>
+      <span class="me"><span id="mePhoto"></span><strong id="meName"></strong></span>
       <span>
         <span id="roundStatus" class="status">Connecting…</span>
         <button id="logoutBtn" class="small" type="button">Log out</button>
@@ -85,8 +85,8 @@
 
 </div>
 
-<script src="/js/stomp.umd.min.js?v=5"></script>
-<script src="/js/player.js?v=5"></script>
-<script src="/js/pwa.js?v=5"></script>
+<script src="/js/stomp.umd.min.js?v=7"></script>
+<script src="/js/player.js?v=7"></script>
+<script src="/js/pwa.js?v=7"></script>
 </body>
 </html>

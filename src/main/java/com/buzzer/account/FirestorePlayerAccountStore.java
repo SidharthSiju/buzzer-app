@@ -24,6 +24,8 @@ import java.util.concurrent.TimeoutException;
  *   username:     "sara"
  *   displayName:  "Sara"
  *   passwordHash: "$2a$10$..."   (BCrypt)
+ *   photoVersion: 1765540000000  (when the profile photo was set; missing/null = no photo,
+ *                                 the photo itself is in the "avatars" collection)
  *   createdAt:    server timestamp
  * </pre>
  * The server talks to Firestore with the Admin SDK, which bypasses security rules,
@@ -61,6 +63,7 @@ public class FirestorePlayerAccountStore implements PlayerAccountStore {
         data.put("displayName", account.displayName());
         data.put("passwordHash", account.passwordHash());
         data.put("createdAt", FieldValue.serverTimestamp());
+        if (account.photoVersion() != null) data.put("photoVersion", account.photoVersion());
         if (find(account.username()).isPresent()) return false;
         try {
             await(players.document(account.username()).create(data)); // create() never overwrites
@@ -79,6 +82,13 @@ public class FirestorePlayerAccountStore implements PlayerAccountStore {
     }
 
     @Override
+    public boolean updatePhotoVersion(String username, Long photoVersion) {
+        if (find(username).isEmpty()) return false;
+        await(players.document(username).update("photoVersion", photoVersion));
+        return true;
+    }
+
+    @Override
     public boolean delete(String username) {
         if (find(username).isEmpty()) return false;
         await(players.document(username).delete());
@@ -90,7 +100,8 @@ public class FirestorePlayerAccountStore implements PlayerAccountStore {
         return new PlayerAccount(
                 username != null ? username : doc.getId(),
                 doc.getString("displayName"),
-                doc.getString("passwordHash"));
+                doc.getString("passwordHash"),
+                doc.getLong("photoVersion"));
     }
 
     private static <T> T await(ApiFuture<T> future) {

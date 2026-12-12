@@ -6,12 +6,14 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
-/** Creating, checking and managing player accounts. */
+/** Creating, checking and managing player accounts, including their profile photos. */
 @Service
 public class AccountService {
 
@@ -21,12 +23,14 @@ public class AccountService {
     private static final int MAX_PASSWORD_BYTES = 72; // BCrypt ignores anything longer
 
     private final PlayerAccountStore store;
+    private final AvatarStore avatars;
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
     /** Compared against when the username does not exist, so a wrong username takes as long as a wrong password. */
     private final String dummyHash;
 
-    public AccountService(PlayerAccountStore store) {
+    public AccountService(PlayerAccountStore store, AvatarStore avatars) {
         this.store = store;
+        this.avatars = avatars;
         this.dummyHash = encoder.encode("not-a-real-password");
     }
 
@@ -45,6 +49,14 @@ public class AccountService {
     }
 
     public PlayerAccount create(String rawUsername, String rawDisplayName, String password) {
+        return create(rawUsername, rawDisplayName, password, null);
+    }
+
+    /**
+     * @param photoDataUrl optional profile photo as a data URL (JPEG or PNG); it's checked, cropped and
+     *                     shrunk to a small JPEG before anything is saved
+     */
+    public PlayerAccount create(String rawUsername, String rawDisplayName, String password, String photoDataUrl) {
         String username = normalizeUsername(rawUsername);
         if (!USERNAME.matcher(username).matches()) {
             throw new GameException(HttpStatus.BAD_REQUEST,
@@ -57,7 +69,17 @@ public class AccountService {
                 throw new GameException(HttpStatus.CONFLICT, "Another player already uses the name \"" + displayName + "\".");
             }
         }
-        PlayerAccount account = new PlayerAccount(username, displayName, encoder.encode(password));
+        // check the photo before saving anything, so a bad photo doesn't leave a half-made account
+        byte[] photo = photoDataUrl == null || photoDataUrl.isBlank() ? null : AvatarImages.fromDataUrl(photoDataUrl);
+        if (store.find(username).isPresent()) {
+            throw new GameException(HttpStatus.CONFLICT, "Username \"" + username + "\" is already taken.");
+        }
+        Long photoVersion = null;
+        if (photo != null) {
+            avatars.put(username, photo);
+            photoVersion = System.currentTimeMillis();
+        }
+        PlayerAccount account = new PlayerAccount(username, displayName, encoder.encode(password), photoVersion);
         if (!store.create(account)) {
             throw new GameException(HttpStatus.CONFLICT, "Username \"" + username + "\" is already taken.");
         }
@@ -72,9 +94,45 @@ public class AccountService {
     }
 
     public void delete(String rawUsername) {
-        if (!store.delete(normalizeUsername(rawUsername))) {
+        String username = normalizeUsername(rawUsername);
+        if (!store.delete(username)) {
             throw new GameException(HttpStatus.NOT_FOUND, "No such player.");
         }
+        avatars.delete(username);
+    }
+
+    /** Sets or replaces a player's profile photo. @return the updated account */
+    public PlayerAccount setPhoto(String rawUsername, String photoDataUrl) {
+        String username = normalizeUsername(rawUsername);
+        PlayerAccount account = store.find(username)
+                .orElseThrow(() -> new GameException(HttpStatus.NOT_FOUND, "No such player."));
+        byte[] photo = AvatarImages.fromDataUrl(photoDataUrl);
+        avatars.put(username, photo);
+        long version = System.currentTimeMillis();
+        store.updatePhotoVersion(username, version);
+        return account.withPhotoVersion(version);
+    }
+
+    /** Removes a player's profile photo. @return the updated account */
+    public PlayerAccount removePhoto(String rawUsername) {
+        String username = normalizeUsername(rawUsername);
+        PlayerAccount account = store.find(username)
+                .orElseThrow(() -> new GameException(HttpStatus.NOT_FOUND, "No such player."));
+        store.updatePhotoVersion(username, null);
+        avatars.delete(username);
+        return account.withPhotoVersion(null);
+    }
+
+    /** The stored photo (a small JPEG), if the player has one. */
+    public Optional<byte[]> photo(String rawUsername) {
+        return avatars.find(normalizeUsername(rawUsername));
+    }
+
+    /** username -> photo URL, for players that have a photo. */
+    public Map<String, String> photoUrls() {
+        Map<String, String> urls = new HashMap<>();
+        for (PlayerAccount a : store.list()) if (a.photoUrl() != null) urls.put(a.username(), a.photoUrl());
+        return urls;
     }
 
     public static String normalizeUsername(String raw) {

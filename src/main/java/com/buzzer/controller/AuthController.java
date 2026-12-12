@@ -56,7 +56,7 @@ public class AuthController {
             throw new GameException(HttpStatus.UNAUTHORIZED, WRONG_CREDENTIALS);
         }
         throttle.recordSuccess(key);
-        PlayerInfo player = sessionService.loginPlayer(account.username(), account.displayName());
+        PlayerInfo player = sessionService.loginPlayer(account.username(), account.displayName(), account.photoUrl());
         publisher.publish(); // everyone sees the new player
         return player;
     }
@@ -74,13 +74,14 @@ public class AuthController {
         String key = "admin";
         if (throttle.isLocked(key)) throw new GameException(HttpStatus.TOO_MANY_REQUESTS, LOCKED);
 
-        String token = adminAuth.login(request.username(), request.password());
-        if (token == null) {
+        AdminAuth.Login login = adminAuth.login(request.username(), request.password());
+        if (login == null) {
             throttle.recordFailure(key);
             throw new GameException(HttpStatus.UNAUTHORIZED, "Wrong admin username or password.");
         }
         throttle.recordSuccess(key);
-        return Map.of("adminToken", token);
+        // the page uses the role to open the buzzer admin page or the scorer page
+        return Map.of("adminToken", login.token(), "role", login.role().name().toLowerCase(java.util.Locale.ROOT));
     }
 
     @PostMapping("/auth/admin/logout")

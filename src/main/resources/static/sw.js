@@ -10,7 +10,7 @@
  * When you change any file in static/, bump CACHE_VERSION here AND the ?v= number on the
  * <script>/<link> tags in the .html pages (and in SHELL below), so phones fetch the new copies.
  */
-const CACHE_VERSION = 'buzzer-v5';
+const CACHE_VERSION = 'buzzer-v7';
 
 const SHELL = [
   '/',
@@ -18,16 +18,20 @@ const SHELL = [
   '/admin.html',
   '/display.html',
   '/scores.html',
+  '/scorer.html',
   '/offline.html',
   '/manifest.json',
-  '/css/style.css?v=5',
-  '/js/player.js?v=5',
-  '/js/admin.js?v=5',
-  '/js/display.js?v=5',
-  '/js/scores.js?v=5',
-  '/js/pwa.js?v=5',
-  '/js/keepalive.js?v=5',
-  '/js/stomp.umd.min.js?v=5',
+  '/css/style.css?v=7',
+  '/js/player.js?v=7',
+  '/js/admin.js?v=7',
+  '/js/display.js?v=7',
+  '/js/scores.js?v=7',
+  '/js/scorer.js?v=7',
+  '/js/score-editor.js?v=7',
+  '/js/admin-common.js?v=7',
+  '/js/pwa.js?v=7',
+  '/js/keepalive.js?v=7',
+  '/js/stomp.umd.min.js?v=7',
   '/fonts/big-shoulders-display-latin-800-normal.woff2',
   '/fonts/big-shoulders-display-latin-900-normal.woff2',
   '/fonts/atkinson-hyperlegible-latin-400-normal.woff2',

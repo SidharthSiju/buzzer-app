@@ -15,50 +15,102 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Admin login. The admin's username and password come from the ADMIN_USERNAME / ADMIN_PASSWORD
- * environment variables (never stored in Firestore). A successful login returns a random session
- * token that the admin page sends with every request (X-Admin-Token header / adminToken STOMP header).
+ * Admin logins. There are two kinds of admin, each with its own username and password
+ * (environment variables, never stored in Firestore):
+ *
+ *  BUZZER - runs the buzzers (open / lock questions, kick players, end the buzzer game).
+ *           BUZZER_ADMIN_USERNAME / BUZZER_ADMIN_PASSWORD (falls back to ADMIN_USERNAME / ADMIN_PASSWORD)
+ *  SCORER - runs the scoring (rounds, questions, points, final totals) and the score history.
+ *           SCORER_ADMIN_USERNAME / SCORER_ADMIN_PASSWORD
+ *
+ * Both can manage player accounts and open the display screen. A successful login returns a random
+ * session token that the page sends with every request (X-Admin-Token header / adminToken STOMP header).
  */
 @Component
 public class AdminAuth {
 
+    public enum Role { BUZZER, SCORER }
+
+    /** A logged-in admin. */
+    public record Session(Role role, long expiresAt) {
+    }
+
+    /** Result of a successful login. */
+    public record Login(String token, Role role) {
+    }
+
     private static final Logger log = LoggerFactory.getLogger(AdminAuth.class);
     private static final Duration SESSION_TTL = Duration.ofHours(12);
 
-    private final String username;
-    private final String password;
+    private record Credentials(String username, String password) {
+    }
+
+    private final Map<Role, Credentials> credentials = new java.util.EnumMap<>(Role.class);
     private final SecureRandom random = new SecureRandom();
-    /** token -> expiry (epoch millis) */
-    private final Map<String, Long> sessions = new ConcurrentHashMap<>();
+    private final Map<String, Session> sessions = new ConcurrentHashMap<>();
     /** Read-only tokens for the big display screen: token -> expiry (epoch millis) */
     private final Map<String, Long> displayTokens = new ConcurrentHashMap<>();
 
-    public AdminAuth(@Value("${admin.username:admin}") String username,
-                     @Value("${admin.password:}") String password) {
-        this.username = username.trim().toLowerCase(Locale.ROOT);
+    public AdminAuth(@Value("${admin.buzzer.username:admin}") String buzzerUser,
+                     @Value("${admin.buzzer.password:}") String buzzerPassword,
+                     @Value("${admin.scorer.username:scorer}") String scorerUser,
+                     @Value("${admin.scorer.password:}") String scorerPassword) {
+        credentials.put(Role.BUZZER, credentials(Role.BUZZER, buzzerUser, buzzerPassword, "BUZZER_ADMIN_PASSWORD"));
+        credentials.put(Role.SCORER, credentials(Role.SCORER, scorerUser, scorerPassword, "SCORER_ADMIN_PASSWORD"));
+        if (credentials.get(Role.BUZZER).username().equals(credentials.get(Role.SCORER).username())) {
+            throw new IllegalStateException("The buzzer admin and the scorer admin need different usernames "
+                    + "(BUZZER_ADMIN_USERNAME / SCORER_ADMIN_USERNAME).");
+        }
+    }
+
+    private Credentials credentials(Role role, String user, String password, String envName) {
+        String u = user.trim().toLowerCase(Locale.ROOT);
         if (password.isBlank()) {
             // Never fall back to a guessable default: generate one and print it once.
             password = newToken().substring(0, 16);
-            log.warn("ADMIN_PASSWORD is not set. Generated a one-time admin password for this run: {}  "
-                    + "(username: {}). Set ADMIN_PASSWORD before deploying!", password, this.username);
+            log.warn("{} is not set. Generated a one-time {} admin password for this run: {}  (username: {}). "
+                    + "Set {} before deploying!", envName, role.name().toLowerCase(Locale.ROOT), password, u, envName);
         }
-        this.password = password;
+        return new Credentials(u, password);
     }
 
-    /** @return a new session token, or null if the credentials are wrong */
-    public String login(String candidateUser, String candidatePassword) {
+    /** @return the new session, or null if the credentials match neither admin */
+    public Login login(String candidateUser, String candidatePassword) {
         if (candidateUser == null || candidatePassword == null) return null;
-        boolean userOk = constantTimeEquals(username, candidateUser.trim().toLowerCase(Locale.ROOT));
-        boolean passOk = constantTimeEquals(password, candidatePassword);
-        if (!(userOk & passOk)) return null;
+        String user = candidateUser.trim().toLowerCase(Locale.ROOT);
+        Role matched = null;
+        for (Map.Entry<Role, Credentials> e : credentials.entrySet()) {
+            // check every admin (no early exit) so the timing doesn't reveal which username exists
+            boolean userOk = constantTimeEquals(e.getValue().username(), user);
+            boolean passOk = constantTimeEquals(e.getValue().password(), candidatePassword);
+            if (userOk & passOk) matched = e.getKey();
+        }
+        if (matched == null) return null;
         purgeExpired();
         String token = newToken();
-        sessions.put(token, System.currentTimeMillis() + SESSION_TTL.toMillis());
-        return token;
+        sessions.put(token, new Session(matched, System.currentTimeMillis() + SESSION_TTL.toMillis()));
+        return new Login(token, matched);
     }
 
+    /** @return the role of this admin token, or null if it isn't a valid admin session */
+    public Role roleOf(String token) {
+        if (token == null) return null;
+        Session s = sessions.get(token);
+        if (s == null) return null;
+        if (s.expiresAt() < System.currentTimeMillis()) {
+            sessions.remove(token);
+            return null;
+        }
+        return s.role();
+    }
+
+    /** Any admin (buzzer or scorer). */
     public boolean isValid(String token) {
-        return check(sessions, token);
+        return roleOf(token) != null;
+    }
+
+    public boolean hasRole(String token, Role role) {
+        return roleOf(token) == role;
     }
 
     public void logout(String token) {
@@ -77,15 +129,11 @@ public class AdminAuth {
     }
 
     public boolean isValidDisplay(String token) {
-        return check(displayTokens, token);
-    }
-
-    private static boolean check(Map<String, Long> tokens, String token) {
         if (token == null) return false;
-        Long expiry = tokens.get(token);
+        Long expiry = displayTokens.get(token);
         if (expiry == null) return false;
         if (expiry < System.currentTimeMillis()) {
-            tokens.remove(token);
+            displayTokens.remove(token);
             return false;
         }
         return true;
@@ -93,7 +141,7 @@ public class AdminAuth {
 
     private void purgeExpired() {
         long now = System.currentTimeMillis();
-        sessions.values().removeIf(exp -> exp < now);
+        sessions.values().removeIf(s -> s.expiresAt() < now);
         displayTokens.values().removeIf(exp -> exp < now);
     }
 

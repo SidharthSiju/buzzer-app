@@ -34,6 +34,7 @@
   var podiumKey = null;   // player ids the podiums were built for
   var podiums = {};       // playerId -> { el, light, num, place, time, gap }
   var lastQueueLength = 0;
+  var lastBoardKey = null;
 
   if (!token) {
     noAccess('Display screen', 'Open this screen from the admin page with the “Open display screen” button.');
@@ -89,7 +90,13 @@
     else if (state.roundActive) setStatus('Buzzers open', 'live');
     else setStatus('Buzzers locked', 'locked');
 
-    var ids = state.players.map(function (p) { return p.playerId; });
+    // the scorer's final standings take over the screen, until the buzzers open again
+    var showBoard = !!(state.leaderboard && state.leaderboard.length) && !state.roundActive;
+    $('leaderboard').classList.toggle('hidden', !showBoard);
+    $('podiums').classList.toggle('hidden', showBoard);
+    if (showBoard) renderLeaderboard(state.leaderboard); else lastBoardKey = null;
+
+    var ids = state.players.map(function (p) { return p.playerId + ':' + (p.photoUrl || ''); });
     var key = ids.join(',');
     if (key !== podiumKey) {
       buildPodiums(state.players);
@@ -126,6 +133,27 @@
     lastQueueLength = state.queue.length;
   }
 
+  /** Final standings: revealed from last place up to the winner, once per new set of standings. */
+  function renderLeaderboard(board) {
+    var key = JSON.stringify(board);
+    if (key === lastBoardKey) return;
+    lastBoardKey = key;
+    var list = $('lbList');
+    list.textContent = '';
+    board.forEach(function (e, i) {
+      var li = document.createElement('li');
+      li.className = 'lb-row' + (e.rank === 1 ? ' winner' : '');
+      li.style.setProperty('--delay', ((board.length - 1 - i) * 450) + 'ms'); // last place first
+      var rank = document.createElement('span'); rank.className = 'lb-rank'; rank.textContent = ordinal(e.rank);
+      var name = document.createElement('span'); name.className = 'lb-name'; name.textContent = e.name;
+      var pic = avatarEl(e.photoUrl, e.name, 'avatar lb-avatar');
+      var total = document.createElement('span'); total.className = 'lb-total'; total.textContent = e.total;
+      li.appendChild(rank); li.appendChild(pic); li.appendChild(name); li.appendChild(total);
+      list.appendChild(li);
+    });
+    if (soundOn) setTimeout(buzzerSound, (board.length - 1) * 450 + 200);
+  }
+
   function buildPodiums(players) {
     var box = $('podiums');
     box.textContent = '';
@@ -153,6 +181,7 @@
       var time = document.createElement('div'); time.className = 'time';
       var gap = document.createElement('div'); gap.className = 'gap';
       result.appendChild(place); result.appendChild(time); result.appendChild(gap);
+      if (player) plate.appendChild(avatarEl(player.photoUrl, player.playerName, 'avatar podium-avatar'));
       plate.appendChild(name); plate.appendChild(result);
 
       el.appendChild(lamp); el.appendChild(plate);
@@ -162,6 +191,23 @@
         podiums[player.playerId] = { el: el, num: num, place: place, time: time, gap: gap, wave: wave };
       }
     }
+  }
+
+  /** A round profile picture, or the player's initials when there's no photo. */
+  function avatarEl(url, name, cls) {
+    var el;
+    if (url) {
+      el = document.createElement('img');
+      el.src = url;
+      el.alt = '';
+    } else {
+      el = document.createElement('span');
+      var parts = String(name || '?').trim().split(/\s+/);
+      el.textContent = ((parts[0] || '?').charAt(0) + (parts.length > 1 ? parts[parts.length - 1].charAt(0) : '')).toUpperCase();
+      el.setAttribute('aria-hidden', 'true');
+    }
+    el.className = cls + (url ? '' : ' initials');
+    return el;
   }
 
   /** The moment a player buzzes: the lamp flashes and sends out a ring. */

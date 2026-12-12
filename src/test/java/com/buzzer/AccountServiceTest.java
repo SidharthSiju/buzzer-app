@@ -1,6 +1,7 @@
 package com.buzzer;
 
 import com.buzzer.account.AccountService;
+import com.buzzer.account.InMemoryAvatarStore;
 import com.buzzer.account.InMemoryPlayerAccountStore;
 import com.buzzer.account.PlayerAccount;
 import com.buzzer.service.GameException;
@@ -15,7 +16,7 @@ class AccountServiceTest {
 
     @BeforeEach
     void setUp() {
-        svc = new AccountService(new InMemoryPlayerAccountStore());
+        svc = new AccountService(new InMemoryPlayerAccountStore(), new InMemoryAvatarStore());
     }
 
     @Test

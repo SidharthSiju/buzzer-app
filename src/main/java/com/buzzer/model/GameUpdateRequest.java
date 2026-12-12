@@ -4,12 +4,15 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Edits from the scores screen: the full list of rounds in their new order.
- * A round with a {@code number} that exists keeps its buzz information; a round with
- * {@code number == null} is a round added by hand. Rounds left out are deleted.
+ * The scorer's edits: the full list of rounds, each with its questions and points.
+ * Rounds and questions are renumbered 1, 2, 3 ... in the order sent.
  */
 public record GameUpdateRequest(List<RoundEdit> rounds) {
 
-    public record RoundEdit(Integer number, Map<String, Integer> scores) {
+    public record RoundEdit(Boolean finished, List<QuestionEdit> questions) {
+    }
+
+    /** {@code scores}: username -> points for this question. */
+    public record QuestionEdit(Map<String, Integer> scores) {
     }
 }

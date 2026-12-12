@@ -8,24 +8,49 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class AdminAuthTest {
 
+    private AdminAuth auth() {
+        return new AdminAuth("Admin", "buzz-pass", "scorer", "score-pass");
+    }
+
     @Test
-    void loginLogout() {
-        AdminAuth auth = new AdminAuth("Admin", "s3cret-pass");
-        assertNull(auth.login("admin", "wrong"));
-        assertNull(auth.login("someone", "s3cret-pass"));
-        String token = auth.login(" ADMIN ", "s3cret-pass");
-        assertNotNull(token);
-        assertTrue(auth.isValid(token));
+    void eachAdminGetsTheirOwnRole() {
+        AdminAuth auth = auth();
+        AdminAuth.Login buzzer = auth.login(" ADMIN ", "buzz-pass");
+        AdminAuth.Login scorer = auth.login("scorer", "score-pass");
+        assertEquals(AdminAuth.Role.BUZZER, buzzer.role());
+        assertEquals(AdminAuth.Role.SCORER, scorer.role());
+        assertTrue(auth.hasRole(buzzer.token(), AdminAuth.Role.BUZZER));
+        assertFalse(auth.hasRole(scorer.token(), AdminAuth.Role.BUZZER), "scorer can't run the buzzers");
+        assertTrue(auth.isValid(scorer.token()), "both are admins (accounts, display)");
+    }
+
+    @Test
+    void wrongCredentials() {
+        AdminAuth auth = auth();
+        assertNull(auth.login("admin", "score-pass"), "the other admin's password doesn't work");
+        assertNull(auth.login("scorer", "buzz-pass"));
+        assertNull(auth.login("someone", "buzz-pass"));
+        assertNull(auth.login(null, null));
         assertFalse(auth.isValid("made-up"));
-        assertFalse(auth.isValid(null));
-        auth.logout(token);
-        assertFalse(auth.isValid(token));
+    }
+
+    @Test
+    void logout() {
+        AdminAuth auth = auth();
+        String t = auth.login("scorer", "score-pass").token();
+        auth.logout(t);
+        assertNull(auth.roleOf(t));
+    }
+
+    @Test
+    void usernamesMustDiffer() {
+        assertThrows(IllegalStateException.class, () -> new AdminAuth("same", "a-pass", "SAME", "b-pass"));
     }
 
     @Test
     void displayTokensAreSeparateFromAdminSessions() {
-        AdminAuth auth = new AdminAuth("admin", "s3cret-pass");
-        String admin = auth.login("admin", "s3cret-pass");
+        AdminAuth auth = auth();
+        String admin = auth.login("admin", "buzz-pass").token();
         String display = auth.issueDisplayToken();
         assertTrue(auth.isValidDisplay(display));
         assertFalse(auth.isValid(display), "display token can't act as admin");
@@ -35,11 +60,12 @@ class AdminAuthTest {
     }
 
     @Test
-    void missingPasswordIsNeverEmptyOrGuessable() {
-        AdminAuth auth = new AdminAuth("admin", "");
+    void missingPasswordsAreNeverEmptyOrGuessable() {
+        AdminAuth auth = new AdminAuth("admin", "", "scorer", "");
         assertNull(auth.login("admin", ""));
         assertNull(auth.login("admin", "admin"));
-        assertNull(auth.login("admin", "changeme"));
+        assertNull(auth.login("scorer", ""));
+        assertNull(auth.login("scorer", "changeme"));
     }
 
     @Test
