@@ -22,8 +22,8 @@ import java.util.UUID;
  * tracks which accounts are currently in the game. Scoring is separate (see ScoreService):
  * the buzzer admin and the scorer admin work independently.
  *
- * A question runs from "New question" ({@link #newRound()}) to "Lock buzzers" ({@link #lockRound()});
- * the next question can only start once the current one has been locked.
+ * A question starts with "New question" ({@link #newRound()}) and ends with "Lock buzzers" ({@link #lockRound()})
+ * or with the next "New question" (which can be pressed at any time).
  *
  * Every public method is synchronized. With a handful of players this is more than
  * fast enough and it keeps the buzz ordering simple and obviously correct.
@@ -133,11 +133,12 @@ public class GameSessionService {
     // ------------------------------------------------------------------- rounds
 
     /**
-     * Clears the queue and opens the buzzers for a new question.
-     * @return false if ignored (game ended, or the current question hasn't been locked yet)
+     * Clears the queue and opens the buzzers for a new question. Allowed at any time: if a question
+     * is still open, it simply moves on to the next one.
+     * @return false if ignored (the game has ended)
      */
     public synchronized boolean newRound() {
-        if (sessionEnded || roundActive) return false;
+        if (sessionEnded) return false;
         queue.clear();
         buzzedPlayerIds.clear();
         roundActive = true;

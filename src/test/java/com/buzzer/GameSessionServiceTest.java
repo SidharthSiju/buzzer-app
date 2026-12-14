@@ -75,6 +75,20 @@ class GameSessionServiceTest {
     }
 
     @Test
+    void newQuestionCanBePressedWhileAQuestionIsOpen() {
+        PlayerInfo a = svc.loginPlayer("a", "A");
+        assertTrue(svc.newRound());
+        assertTrue(svc.buzz(a.playerToken()));
+        assertTrue(svc.newRound(), "no need to lock first");
+        assertTrue(svc.snapshot().roundActive());
+        assertTrue(svc.snapshot().queue().isEmpty(), "fresh buzz order");
+        assertEquals(2, svc.snapshot().round(), "question counter moves on");
+        assertTrue(svc.buzz(a.playerToken()), "can buzz on the new question");
+        svc.endGame();
+        assertFalse(svc.newRound(), "but not after the game has ended");
+    }
+
+    @Test
     void reactionTimeIsMeasuredFromTheQuestionOpening() throws InterruptedException {
         PlayerInfo a = svc.loginPlayer("a", "A");
         PlayerInfo b = svc.loginPlayer("b", "B");

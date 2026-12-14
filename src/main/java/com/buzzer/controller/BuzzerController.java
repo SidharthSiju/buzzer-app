@@ -47,7 +47,7 @@ public class BuzzerController {
     @MessageMapping("/admin/new-round")
     public void newRound(Principal principal) {
         if (!isAdmin(principal)) return;
-        if (sessionService.newRound()) publisher.publish(); // ignored while the current question is still open
+        if (sessionService.newRound()) publisher.publish(); // also fine while a question is open: it moves on
     }
 
     @MessageMapping("/admin/lock")

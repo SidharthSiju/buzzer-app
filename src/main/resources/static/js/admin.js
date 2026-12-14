@@ -89,8 +89,8 @@
     $('roundStatus').className = 'status ' + (state.sessionEnded ? '' : (state.roundActive ? 'live' : 'locked'));
 
     $('endedCard').classList.toggle('hidden', !state.sessionEnded);
-    // a question ends with "Lock buzzers": no new question until the current one is locked
-    $('newRoundBtn').disabled = state.sessionEnded || state.roundActive;
+    // "New question" can be pressed any time, even while a question is open (it moves on to the next one)
+    $('newRoundBtn').disabled = state.sessionEnded;
     $('lockBtn').disabled = state.sessionEnded || !state.roundActive;
     $('endBtn').disabled = state.sessionEnded;
     $('roundTitle').textContent = state.round === 0 ? 'No question yet'
