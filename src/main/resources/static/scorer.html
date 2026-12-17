@@ -11,7 +11,7 @@
   <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <link rel="preload" href="/fonts/big-shoulders-display-latin-900-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/css/style.css?v=8">
+  <link rel="stylesheet" href="/css/style.css?v=13">
 </head>
 <body>
 <div class="wrap wide">
@@ -58,10 +58,11 @@
           <div id="editor" class="score-editor"></div>
           <div class="game-actions">
             <button type="button" id="nextRoundBtn" class="ok hidden">+ Start round 2</button>
+            <button type="button" id="roundStandingsBtn" class="hidden" title="Opens the standings so far in a new window">📊 Standings after round 1</button>
             <span class="spacer"></span>
             <button type="button" id="finishGameBtn" class="danger">Finish game</button>
           </div>
-          <p class="hint">Points save automatically as you type. Game totals are worked out when you finish the game.</p>
+          <p class="hint">Points save automatically as you type. Once a round is finished you can show the standings so far; the final standings come when you finish the game.</p>
           <p class="error" id="gameError" role="alert"></p>
         </div>
 
@@ -77,10 +78,11 @@
           <ol id="standings" class="standings"></ol>
           <div class="table-scroll" id="resultTable"></div>
           <div class="game-actions">
+            <button type="button" class="primary" id="standingsBtn" title="Opens the final standings reveal in a new window: last place first, up to the winner">🏁 Show final standings</button>
             <button type="button" id="displayToggleBtn">Hide from display</button>
             <span class="spacer"></span>
             <a class="button" id="editResultLink" href="/scores.html">Edit in score history</a>
-            <button type="button" class="primary" id="newScoringGameBtn">Start a new game</button>
+            <button type="button" id="newScoringGameBtn">Start a new game</button>
           </div>
           <p class="error" id="resultError" role="alert"></p>
         </div>
@@ -89,10 +91,10 @@
 
 </div>
 
-<script src="/js/keepalive.js?v=8"></script>
-<script src="/js/admin-common.js?v=8"></script>
-<script src="/js/score-editor.js?v=8"></script>
-<script src="/js/scorer.js?v=8"></script>
-<script src="/js/pwa.js?v=8"></script>
+<script src="/js/keepalive.js?v=13"></script>
+<script src="/js/admin-common.js?v=13"></script>
+<script src="/js/score-editor.js?v=13"></script>
+<script src="/js/scorer.js?v=13"></script>
+<script src="/js/pwa.js?v=13"></script>
 </body>
 </html>

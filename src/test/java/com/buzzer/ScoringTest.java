@@ -1,6 +1,8 @@
 package com.buzzer;
 
 import com.buzzer.account.AccountService;
+import com.buzzer.auth.AdminAuth;
+import com.buzzer.controller.StandingsController;
 import com.buzzer.account.InMemoryAvatarStore;
 import com.buzzer.account.InMemoryPlayerAccountStore;
 import com.buzzer.model.GameUpdateRequest;
@@ -205,5 +207,65 @@ class ScoringTest {
         GameRecord legacy = GameRecordMapper.fromMap(old);
         assertEquals(1, legacy.rounds().get(0).questions().size());
         assertEquals(7, legacy.totals().get("sara"));
+    }
+
+    @Test
+    void standingsRevealOnlyForFinishedGamesAndValidTokens() {
+        AdminAuth auth = new AdminAuth("Admin", "buzz-pass", "scorer", "score-pass");
+        StandingsController ctl = new StandingsController(auth, scores, accounts);
+        GameRecord g = scores.start(List.of("sara", "omar", "fatima"));
+        scores.updateCurrent(rounds(round(true, Map.of("sara", 5, "omar", 9, "fatima", 5))));
+        String display = auth.issueDisplayToken();
+
+        GameException live = assertThrows(GameException.class, () -> ctl.standings(display, null, g.id(), null));
+        assertEquals(org.springframework.http.HttpStatus.CONFLICT, live.getStatus(), "not while still being scored");
+
+        scores.finishCurrent();
+        Map<String, Object> body = ctl.standings(display, null, g.id(), null);
+        @SuppressWarnings("unchecked")
+        List<LeaderboardEntry> entries = (List<LeaderboardEntry>) body.get("entries");
+        assertEquals(3, entries.size());
+        assertEquals("Omar", entries.get(0).name());
+        assertEquals(1, entries.get(0).rank());
+        assertEquals(2, entries.get(1).rank(), "tied players share a rank");
+        assertEquals(2, entries.get(2).rank());
+        assertEquals(1, body.get("rounds"));
+
+        String scorer = auth.login("scorer", "score-pass").token();
+        assertNotNull(ctl.standings(null, scorer, g.id(), null), "the scorer's own login also works");
+        String buzzer = auth.login("Admin", "buzz-pass").token();
+        assertThrows(GameException.class, () -> ctl.standings(null, buzzer, g.id(), null), "buzzer admin login is not enough");
+        assertThrows(GameException.class, () -> ctl.standings("nope", null, g.id(), null));
+        assertThrows(GameException.class, () -> ctl.standings(display, null, "missing-game", null));
+    }
+
+    @Test
+    void standingsAfterARoundCountOnlyRoundsUpToIt() {
+        AdminAuth auth = new AdminAuth("Admin", "buzz-pass", "scorer", "score-pass");
+        StandingsController ctl = new StandingsController(auth, scores, accounts);
+        GameRecord g = scores.start(List.of("sara", "omar"));
+        String display = auth.issueDisplayToken();
+        scores.updateCurrent(rounds(round(true, Map.of("sara", 10, "omar", 2)), round(false, Map.of("sara", 0, "omar", 30))));
+
+        Map<String, Object> after1 = ctl.standings(display, null, g.id(), 1);
+        @SuppressWarnings("unchecked")
+        List<LeaderboardEntry> e1 = (List<LeaderboardEntry>) after1.get("entries");
+        assertEquals("Sara", e1.get(0).name(), "round 2 points don't count yet");
+        assertEquals(10, e1.get(0).total());
+        assertEquals(false, after1.get("final"));
+        assertEquals(1, after1.get("afterRound"));
+        assertEquals(1, after1.get("rounds"));
+
+        GameException open = assertThrows(GameException.class, () -> ctl.standings(display, null, g.id(), 2));
+        assertEquals(org.springframework.http.HttpStatus.CONFLICT, open.getStatus(), "round 2 is still open");
+        assertThrows(GameException.class, () -> ctl.standings(display, null, g.id(), 3), "no round 3");
+        assertThrows(GameException.class, () -> ctl.standings(display, null, g.id(), 0));
+
+        scores.finishCurrent();
+        Map<String, Object> fin = ctl.standings(display, null, g.id(), null);
+        @SuppressWarnings("unchecked")
+        List<LeaderboardEntry> ef = (List<LeaderboardEntry>) fin.get("entries");
+        assertEquals("Omar", ef.get(0).name(), "final standings count every round");
+        assertEquals(true, fin.get("final"));
     }
 }

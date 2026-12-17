@@ -653,6 +653,106 @@ body.display { overflow: hidden; }
 .lb-avatar.initials { font-size: clamp(1.2rem, 3.6vh, 2.6rem); }
 .lb-row.winner .lb-avatar { box-shadow: 0 0 0 4px var(--marquee); }
 
+/* final standings reveal (standings.html)
+   A real podium: one numbered block per player, the winner's block in the middle and tallest
+   (--lift = steps above the lowest block). Each place (block and card) fades in, last place first,
+   a short moment apart. The winner gets the one big moment:
+   a spotlight and a confetti burst. All cards are the same size. */
+.standings-stage {
+  position: relative; overflow: hidden;
+  background:
+    radial-gradient(ellipse 70% 38% at 50% 100%, rgba(171, 174, 230, .16), transparent 70%),
+    radial-gradient(ellipse 60% 50% at 50% -10%, rgba(255, 207, 74, .07), transparent 70%);
+}
+.standings-stage .stage-top { position: relative; z-index: 3; }
+.standings-stage .sb-meta { margin: .6vh 0 0; color: var(--haze); font-size: clamp(.95rem, 2.2vh, 1.3rem); }
+.sb-list {
+  --gap: clamp(8px, 1.6vw, 28px);
+  --avail: calc(100vh - 21vh);                                  /* room under the title */
+  --step: min(8vh, calc(30vh / var(--steps, 1)));               /* height of one podium step */
+  --card-w: min(calc(94vw / var(--n, 4) - var(--gap)),
+                calc((var(--avail) - var(--steps, 1) * var(--step)) / 1.68),
+                290px);
+  --base: calc(var(--card-w) * .34);                            /* the lowest block */
+  position: relative; z-index: 2;
+  flex: 1; min-height: 0; list-style: none; margin: 0 -3vw calc(-1 * max(3vh, env(safe-area-inset-bottom))); padding: 0;
+  display: flex; justify-content: center; align-items: flex-end;
+}
+.sb-row { flex: none; width: calc(var(--card-w) + var(--gap)); display: flex; flex-direction: column; align-items: center; }
+
+/* the card */
+.sb-card {
+  width: var(--card-w); aspect-ratio: 3 / 4; margin-bottom: calc(var(--card-w) * .06);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  gap: calc(var(--card-w) * .045); padding: calc(var(--card-w) * .08) calc(var(--card-w) * .07);
+  border-radius: clamp(12px, calc(var(--card-w) * .08), 22px);
+  background: linear-gradient(180deg, var(--raised), var(--panel) 60%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 18px 40px -18px rgba(5, 6, 30, .9);
+  opacity: 0; visibility: hidden; transform: translateY(3vh);
+  transition: opacity 1s ease, transform 1.1s var(--ease-out), visibility 0s linear 1.1s, box-shadow .8s ease;
+}
+.sb-row.in .sb-card { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.sb-avatar { flex: none; width: calc(var(--card-w) * .5); height: calc(var(--card-w) * .5); box-shadow: 0 0 0 3px var(--line); }
+.sb-avatar.initials { font-size: calc(var(--card-w) * .18); }
+.sb-name {
+  max-width: 100%; font-family: var(--display); font-weight: 900; line-height: 1.02; font-size: calc(var(--card-w) * .13);
+  overflow: hidden; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+}
+.sb-score { display: flex; align-items: baseline; justify-content: center; gap: calc(var(--card-w) * .03); line-height: 1; }
+.sb-total { font-family: var(--display); font-weight: 900; font-variant-numeric: tabular-nums; font-size: calc(var(--card-w) * .2); }
+.sb-unit { color: var(--haze); font-size: max(.7rem, calc(var(--card-w) * .06)); }
+
+.sb-row.winner .sb-card {
+  background: radial-gradient(120% 70% at 50% 0%, #ffe590, var(--marquee) 60%);
+  color: #2a1f00; box-shadow: inset 0 1px 0 #fff6cf, 0 18px 40px -18px rgba(5, 6, 30, .9);
+}
+.sb-row.winner .sb-total { color: #2a1f00; }
+.sb-row.winner .sb-unit { color: #5c4300; }
+.sb-row.winner .sb-avatar { box-shadow: 0 0 0 calc(var(--card-w) * .02) #2a1f00; }
+.sb-row.winner.crowned .sb-card { animation: crown-glow 2.4s ease-in-out infinite; }
+@keyframes crown-glow {
+  0%, 100% { box-shadow: inset 0 1px 0 #fff6cf, 0 0 40px rgba(255, 207, 74, .35); }
+  50%      { box-shadow: inset 0 1px 0 #fff6cf, 0 0 90px rgba(255, 207, 74, .7); }
+}
+
+/* the podium block */
+.sb-plinth {
+  position: relative; width: 100%;
+  height: calc(var(--base) + var(--lift, 0) * var(--step));
+  display: flex; justify-content: center; padding-top: calc(var(--card-w) * .05);
+  background: linear-gradient(180deg, #262c86, var(--stage-deep));
+  border-top: calc(var(--card-w) * .03) solid var(--line);
+  box-shadow: inset 1px 0 0 rgba(255, 255, 255, .05), inset -1px 0 0 rgba(0, 0, 0, .35);
+  opacity: 0; transform: translateY(2vh);
+  transition: opacity 1s ease, transform 1.1s var(--ease-out), border-color .8s ease, box-shadow .8s ease;
+}
+.sb-row.in .sb-plinth { opacity: 1; transform: none; }
+.sb-num {
+  font-family: var(--display); font-weight: 900; line-height: 1; font-size: calc(var(--card-w) * .24);
+  color: rgba(171, 174, 230, .22); transition: color .8s ease, text-shadow .8s ease;
+}
+.sb-row.in .sb-plinth { border-top-color: var(--haze); box-shadow: inset 1px 0 0 rgba(255, 255, 255, .05), inset -1px 0 0 rgba(0, 0, 0, .35), 0 -6px 22px -6px rgba(171, 174, 230, .55); }
+.sb-row.in .sb-num { color: var(--haze); }
+.sb-row.winner.in .sb-plinth { border-top-color: var(--marquee); box-shadow: inset 1px 0 0 rgba(255, 255, 255, .05), 0 -8px 30px -6px rgba(255, 207, 74, .7); }
+.sb-row.winner.in .sb-num { color: var(--marquee); text-shadow: 0 0 24px rgba(255, 207, 74, .5); }
+
+/* winner's spotlight and confetti (positioned by standings.js) */
+.sb-spot {
+  position: absolute; top: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 236, 170, .02), rgba(255, 231, 160, .26));
+  clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%);
+  opacity: 0; transition: opacity 1.4s ease;
+}
+.sb-spot.on { opacity: 1; }
+.sb-confetti { position: absolute; inset: 0; z-index: 4; pointer-events: none; width: 100%; height: 100%; }
+
+@media (max-width: 760px) {
+  .sb-list { --avail: calc(100vh - 27vh); }
+  .sb-card { border-radius: 10px; }
+  .sb-unit { display: none; }
+}
+
 /* narrow screens (a phone or a portrait tablet): 2 x 2 */
 @media (max-width: 760px), (max-aspect-ratio: 1/1) {
   body.display { overflow: auto; }

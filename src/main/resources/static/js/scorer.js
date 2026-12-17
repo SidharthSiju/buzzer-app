@@ -183,7 +183,24 @@
     var allDone = rounds.every(function (r) { return r.finished; });
     $('nextRoundBtn').classList.toggle('hidden', !allDone);
     $('nextRoundBtn').textContent = '+ Start round ' + (rounds.length + 1);
+    var lastDone = lastFinishedRound();
+    $('roundStandingsBtn').classList.toggle('hidden', !lastDone);
+    $('roundStandingsBtn').textContent = '📊 Standings after round ' + lastDone;
   }
+
+  /** Number of the latest finished round (0 if none yet). */
+  function lastFinishedRound() {
+    var rounds = editor.rounds();
+    for (var i = rounds.length - 1; i >= 0; i--) if (rounds[i].finished) return i + 1;
+    return 0;
+  }
+
+  $('roundStandingsBtn').addEventListener('click', function () {
+    var n = lastFinishedRound();
+    if (!game || !n) return;
+    if (editor.hasInvalid()) { alert('Fix the points marked in red first (whole numbers only).'); return; }
+    A.openStandings(game.id, n, flush);
+  });
 
   $('nextRoundBtn').addEventListener('click', function () { editor.addRound(); });
 
@@ -240,6 +257,10 @@
     A.api('POST', '/api/scorer/display', { show: !onDisplay })
       .then(function (b) { onDisplay = b.onDisplay; renderDisplayState(); })
       .catch(function (err) { $('resultError').textContent = err.message; });
+  });
+
+  $('standingsBtn').addEventListener('click', function () {
+    if (game && game.status === 'finished') A.openStandings(game.id);
   });
 
   $('newScoringGameBtn').addEventListener('click', function () {

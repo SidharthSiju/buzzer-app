@@ -78,6 +78,34 @@
     });
   }
 
+  /**
+   * The standings reveal, opened with a read-only display token: the final standings of a finished game,
+   * or (with afterRound) the standings after that round of a game that may still be on.
+   */
+  function standingsUrl(gameId, afterRound) {
+    return api('POST', '/api/admin/display-token').then(function (b) {
+      // ?open= makes every click load the page afresh, even when the standings window is already open
+      return window.location.origin + '/standings.html?open=' + Date.now() + '#t=' + encodeURIComponent(b.displayToken)
+        + '&game=' + encodeURIComponent(gameId) + (afterRound ? '&after=' + afterRound : '');
+    });
+  }
+
+  /**
+   * Opens the standings reveal in its own window (opened inside the click so pop-up blockers allow it).
+   * ready: optional function returning a promise to wait for first (e.g. saving the points just typed).
+   */
+  function openStandings(gameId, afterRound, ready) {
+    var win = window.open('about:blank', 'buzzer-standings');
+    return Promise.resolve(ready ? ready() : null).then(function () {
+      return standingsUrl(gameId, afterRound);
+    }).then(function (url) {
+      if (win && !win.closed) win.location.href = url; else window.location.href = url;
+    }).catch(function (err) {
+      if (win && !win.closed) win.close();
+      alert(err.message);
+    });
+  }
+
   function initDisplayButtons() {
     $('displayBtn').addEventListener('click', function () {
       // open the window right away (inside the click) so pop-up blockers allow it, then point it at the display
@@ -317,6 +345,7 @@
     requireRole: requireRole,
     pageFor: function (role) { return PAGES[role] || '/'; },
     initDisplayButtons: initDisplayButtons,
+    openStandings: openStandings,
     avatarEl: avatarEl,
     initLogout: initLogout,
     initAccounts: initAccounts

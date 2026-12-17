@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#161a5c">
+  <title>Quiz Buzzer - Final standings</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/icons/favicon-32.png" sizes="32x32">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/big-shoulders-display-latin-900-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/style.css?v=13">
+</head>
+<body class="display">
+
+  <!-- No / expired access, or game not finished -->
+  <section id="screen-noaccess" class="wrap hidden">
+    <div class="card center login-card">
+      <div class="big-emoji">🏁</div>
+      <h1 id="noAccessTitle">Final standings</h1>
+      <p class="sub" id="noAccessText">Open this screen from the scorer page with the “Show final standings” button.</p>
+    </div>
+  </section>
+
+  <!-- The reveal -->
+  <section id="screen-stage" class="stage standings-stage hidden">
+    <header class="stage-top">
+      <div>
+        <h1 id="sbTitle">Standings</h1>
+        <p class="sb-meta" id="sbMeta"></p>
+      </div>
+      <div class="stage-tools">
+        <button id="replayBtn" class="small" type="button" disabled>↻ Replay</button>
+        <button id="fullBtn" class="small" type="button">⛶ Full screen</button>
+      </div>
+    </header>
+
+    <div class="sb-spot" id="sbSpot" aria-hidden="true"></div>
+    <ol class="sb-list" id="sbList" aria-live="polite"></ol>
+    <canvas class="sb-confetti" id="sbConfetti" aria-hidden="true"></canvas>
+  </section>
+
+<script src="/js/keepalive.js?v=13"></script>
+<script src="/js/standings.js?v=13"></script>
+<script src="/js/pwa.js?v=13"></script>
+</body>
+</html>

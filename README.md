@@ -94,6 +94,8 @@ Notes:
 | Kick | `/app/admin/kick` signs the player out and blocks that account until the next new game |
 | Questions | `/app/admin/new-round` opens a question (ignored while one is open), `/app/admin/lock` locks it (buzzer admin only) |
 | Scoring | `GET/POST/PUT /api/scorer/game` (current game / start with `{players}` / save `{rounds: [{finished, questions: [{scores}]}]}`), `POST /api/scorer/game/finish`, `POST /api/scorer/display {show}`, `GET /api/scorer/games`, `GET/PUT/DELETE /api/scorer/games/{id}` (scorer admin only). Firestore writes run one at a time on a background thread, in order, so an older copy can't overwrite a newer one |
+| Final standings reveal | The scorer's **Show final standings** button (scorer page after a game, and score history) opens `/standings.html#t=<display token>&game=<id>`. It reads `GET /api/standings/{id}` (display token or scorer login; finished games only) and fades the banners in from last place up to the winner. **Replay** (or the R key) plays it again |
+| Standings after a round | While a game is on, the scorer's **Standings after round N** button (shown once a round is finished) opens the same podium with `&after=N`, read from `GET /api/standings/{id}?afterRound=N` (totals over rounds 1 to N). No spotlight or confetti: those are only for the final standings |
 | End game | `/app/admin/end-game` signs everyone out of the buzzer and blocks logins until the buzzer admin presses **Start a new game** (`POST /api/admin/new-game`). It doesn't affect scoring |
 
 Five wrong passwords for the same account (or for the admin) within 10 minutes lock that login for the rest of the 10 minutes.

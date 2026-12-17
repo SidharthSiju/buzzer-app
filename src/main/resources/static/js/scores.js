@@ -117,6 +117,8 @@
     $('detailStatus').className = 'status' + (live ? ' live' : '');
     $('liveNote').hidden = !live;
     $('deleteGameBtn').disabled = live;
+    $('standingsBtn').disabled = live;
+    $('standingsBtn').title = live ? 'Finish the game on the scorer page first' : 'Opens the final standings reveal in a new window';
     $('deleteGameBtn').title = live ? 'Finish the game on the scorer page before deleting it' : '';
 
     editor.set(g);
@@ -144,6 +146,12 @@
   // ---------------------------------------------------------------- actions
 
   $('discardBtn').addEventListener('click', function () { select(current, true); });
+
+  $('standingsBtn').addEventListener('click', function () {
+    if (!current || current.status !== 'finished') return;
+    if (dirty) { alert('Save your changes first, so the standings show the new totals.'); return; }
+    A.openStandings(current.id);
+  });
 
   $('saveBtn').addEventListener('click', function () {
     if (editor.hasInvalid()) {
