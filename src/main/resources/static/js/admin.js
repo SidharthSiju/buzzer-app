@@ -12,9 +12,7 @@
 
   var client = null;
   var wakeLock = null;
-  var lastQueueLength = 0;
   var lastPlayerKey = null;
-  var audioCtx = null;
   var seenPlayers = null;
   var accounts = null;
 
@@ -29,7 +27,9 @@
     accounts = A.initAccounts();
     accounts.reload();
     A.initDisplayButtons();
+    initStandingsButtons();
     A.initLogout(function () {
+      clearInterval(standingsTimer);
       stopKeepAlive();
       releaseWakeLock();
       if (client) { client.deactivate(); client = null; }
@@ -71,7 +71,7 @@
     client.publish(body ? { destination: dest, body: JSON.stringify(body) } : { destination: dest });
   }
 
-  $('newRoundBtn').addEventListener('click', function () { initAudio(); send('/app/admin/new-round'); });
+  $('newRoundBtn').addEventListener('click', function () { send('/app/admin/new-round'); });
   $('lockBtn').addEventListener('click', function () { send('/app/admin/lock'); });
   $('endBtn').addEventListener('click', function () {
     if (confirm('End the buzzer game and log everyone out? Players can log in again once you start a new game.')) {
@@ -96,9 +96,7 @@
     $('roundTitle').textContent = state.round === 0 ? 'No question yet'
       : 'Question ' + state.round + (state.roundActive ? ' is open' : ' is locked');
 
-    // the buzz order is shown on the display screen; here we only beep on the first buzz
-    if (lastQueueLength === 0 && state.queue.length > 0) beep();
-    lastQueueLength = state.queue.length;
+    // the buzz order and the buzzer sound are on the display screen only
 
     // players logged in to the buzzer
     var pl = $('playerList');
@@ -163,30 +161,43 @@
     } catch (e) { /* ignore */ }
   }
 
+  // -------------------------------------------------- the scorer's standings
+
+  /*
+   * "Standings after round N" (while the scorer's game is on and a round is finished) and
+   * "Final standings" (once the scorer finishes the game) open the same podium pages as on the
+   * scorer page. Which ones are available is checked every 15 seconds and when this tab is shown.
+   */
+  var standingsTimer = null;
+  var standings = {};   // last answer from /api/standings/status
+
+  function initStandingsButtons() {
+    refreshStandings();
+    standingsTimer = setInterval(refreshStandings, 15000);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible' && A.token()) refreshStandings();
+    });
+    $('roundStandingsBtn').addEventListener('click', function () {
+      if (standings.gameId && standings.afterRound) A.openStandings(standings.gameId, standings.afterRound);
+    });
+    $('finalStandingsBtn').addEventListener('click', function () {
+      if (standings.gameId && standings['final']) A.openStandings(standings.gameId);
+    });
+  }
+
+  function refreshStandings() {
+    if (!A.token() || document.visibilityState === 'hidden') return;
+    A.api('GET', '/api/standings/status').then(function (s) {
+      standings = s || {};
+      var isFinal = !!standings['final'];
+      var round = !isFinal && standings.afterRound > 0;
+      $('finalStandingsBtn').classList.toggle('hidden', !standings.gameId || !isFinal);
+      $('roundStandingsBtn').classList.toggle('hidden', !standings.gameId || !round);
+      if (round) $('roundStandingsBtn').textContent = '📊 Standings after round ' + standings.afterRound;
+    }, function () { /* keep the buttons as they were; try again next time */ });
+  }
+
   function releaseWakeLock() {
     try { if (wakeLock) { wakeLock.release(); wakeLock = null; } } catch (e) { /* ignore */ }
-  }
-
-  // -------------------------------------------------------------------- sound
-
-  function initAudio() {
-    try {
-      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-    } catch (e) { /* ignore */ }
-  }
-
-  function beep() {
-    if (!audioCtx) return;
-    try {
-      var osc = audioCtx.createOscillator();
-      var gain = audioCtx.createGain();
-      osc.type = 'square';
-      osc.frequency.value = 880;
-      gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.3);
-      osc.connect(gain); gain.connect(audioCtx.destination);
-      osc.start(); osc.stop(audioCtx.currentTime + 0.3);
-    } catch (e) { /* ignore */ }
   }
 })();

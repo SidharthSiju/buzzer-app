@@ -10,7 +10,7 @@
  * When you change any file in static/, bump CACHE_VERSION here AND the ?v= number on the
  * <script>/<link> tags in the .html pages (and in SHELL below), so phones fetch the new copies.
  */
-const CACHE_VERSION = 'buzzer-v13';
+const CACHE_VERSION = 'buzzer-v14';
 
 const SHELL = [
   '/',
@@ -22,18 +22,18 @@ const SHELL = [
   '/standings.html',
   '/offline.html',
   '/manifest.json',
-  '/css/style.css?v=13',
-  '/js/player.js?v=13',
-  '/js/admin.js?v=13',
-  '/js/display.js?v=13',
-  '/js/scores.js?v=13',
-  '/js/scorer.js?v=13',
-  '/js/standings.js?v=13',
-  '/js/score-editor.js?v=13',
-  '/js/admin-common.js?v=13',
-  '/js/pwa.js?v=13',
-  '/js/keepalive.js?v=13',
-  '/js/stomp.umd.min.js?v=13',
+  '/css/style.css?v=14',
+  '/js/player.js?v=14',
+  '/js/admin.js?v=14',
+  '/js/display.js?v=14',
+  '/js/scores.js?v=14',
+  '/js/scorer.js?v=14',
+  '/js/standings.js?v=14',
+  '/js/score-editor.js?v=14',
+  '/js/admin-common.js?v=14',
+  '/js/pwa.js?v=14',
+  '/js/keepalive.js?v=14',
+  '/js/stomp.umd.min.js?v=14',
   '/fonts/big-shoulders-display-latin-800-normal.woff2',
   '/fonts/big-shoulders-display-latin-900-normal.woff2',
   '/fonts/atkinson-hyperlegible-latin-400-normal.woff2',

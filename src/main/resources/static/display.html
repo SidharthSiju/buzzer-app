@@ -10,7 +10,7 @@
   <link rel="icon" href="/icons/favicon-32.png" sizes="32x32">
   <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
   <link rel="preload" href="/fonts/big-shoulders-display-latin-900-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/css/style.css?v=13">
+  <link rel="stylesheet" href="/css/style.css?v=14">
 </head>
 <body class="display">
 
@@ -29,23 +29,17 @@
       <h1>Quiz Buzzer</h1>
       <div class="stage-tools">
         <span id="roundStatus" class="status big">Connecting…</span>
-        <button id="soundBtn" class="small" type="button" aria-pressed="false">🔇 Sound off</button>
+        <button id="soundBtn" class="small" type="button" aria-pressed="false">🔈 Click to turn on sound</button>
         <button id="fullBtn" class="small" type="button">⛶ Full screen</button>
       </div>
     </header>
 
     <div class="podiums" id="podiums" aria-live="polite"></div>
-
-    <!-- Final standings, shown when the scorer finishes a game (until buzzers open again or the scorer hides them) -->
-    <div class="leaderboard hidden" id="leaderboard" aria-live="polite">
-      <h2 class="lb-title">Final standings</h2>
-      <ol class="lb-list" id="lbList"></ol>
-    </div>
   </section>
 
-<script src="/js/stomp.umd.min.js?v=13"></script>
-<script src="/js/keepalive.js?v=13"></script>
-<script src="/js/display.js?v=13"></script>
-<script src="/js/pwa.js?v=13"></script>
+<script src="/js/stomp.umd.min.js?v=14"></script>
+<script src="/js/keepalive.js?v=14"></script>
+<script src="/js/display.js?v=14"></script>
+<script src="/js/pwa.js?v=14"></script>
 </body>
 </html>

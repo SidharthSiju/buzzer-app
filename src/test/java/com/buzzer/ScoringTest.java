@@ -268,4 +268,28 @@ class ScoringTest {
         assertEquals("Omar", ef.get(0).name(), "final standings count every round");
         assertEquals(true, fin.get("final"));
     }
+
+    @Test
+    void standingsStatusTellsEitherAdminWhatCanBeShown() {
+        AdminAuth auth = new AdminAuth("Admin", "buzz-pass", "scorer", "score-pass");
+        StandingsController ctl = new StandingsController(auth, scores, accounts);
+        String buzzer = auth.login("Admin", "buzz-pass").token();
+        assertTrue(ctl.status(buzzer).isEmpty(), "no scoring game yet");
+        assertThrows(GameException.class, () -> ctl.status(null));
+        assertThrows(GameException.class, () -> ctl.status(auth.issueDisplayToken()), "display links can't ask");
+
+        GameRecord g = scores.start(List.of("sara", "omar"));
+        Map<String, Object> s0 = ctl.status(buzzer);
+        assertEquals(g.id(), s0.get("gameId"));
+        assertEquals(0, s0.get("afterRound"), "no round finished yet");
+        assertEquals(false, s0.get("final"));
+
+        scores.updateCurrent(rounds(round(true, Map.of("sara", 1, "omar", 2)), round(true, Map.of("sara", 3, "omar", 0)),
+                round(false, Map.of("sara", 0, "omar", 0))));
+        assertEquals(2, ctl.status(buzzer).get("afterRound"));
+
+        scores.finishCurrent();
+        String scorer = auth.login("scorer", "score-pass").token();
+        assertEquals(true, ctl.status(scorer).get("final"));
+    }
 }

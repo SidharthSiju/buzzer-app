@@ -24,6 +24,10 @@ import java.util.Map;
  *
  *  -> {gameId, startedAt, endedAt, rounds, final, afterRound, entries: [{rank, name, total, photoUrl}]}
  *
+ *  GET /api/standings/status                   which standings can be shown now (either admin's login):
+ *  -> {gameId, final, afterRound}  for the scorer's current game (afterRound = latest finished round, 0 if none),
+ *     or {} when the scorer has no game
+ *
  * Read-only. Allowed with a display token (X-Display-Token, so the page can run on another device
  * like the display screen) or with the scorer's admin login (X-Admin-Token).
  */
@@ -39,6 +43,22 @@ public class StandingsController {
         this.adminAuth = adminAuth;
         this.scores = scores;
         this.accounts = accounts;
+    }
+
+    @GetMapping("/status")
+    public Map<String, Object> status(@RequestHeader(value = "X-Admin-Token", required = false) String adminToken) {
+        if (!adminAuth.isValid(adminToken)) throw new GameException(HttpStatus.UNAUTHORIZED, "Admin login required.");
+        Map<String, Object> body = new HashMap<>();
+        GameRecord game = scores.currentGame();
+        if (game == null) return body;
+        int lastFinished = 0;
+        for (int i = 0; i < game.rounds().size(); i++) {
+            if (game.rounds().get(i).finished()) lastFinished = i + 1;
+        }
+        body.put("gameId", game.id());
+        body.put("final", !game.inProgress());
+        body.put("afterRound", lastFinished);
+        return body;
     }
 
     @GetMapping("/{id}")

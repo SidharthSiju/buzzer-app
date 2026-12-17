@@ -4,14 +4,13 @@
   /*
    * Scorer admin page. Independent of the buzzers: the scorer starts a game with the players taking
    * part, scores it round by round and question by question, and finishes the game to get the final
-   * totals (which then show on the display screen). Every change is saved to the server right away.
+   * totals (shown with the “Show final standings” button). Every change is saved to the server right away.
    */
 
   var $ = function (id) { return document.getElementById(id); };
   var A = window.AdminCommon;
 
   var game = null;        // current game from the server (in progress or just finished)
-  var onDisplay = false;
   var editor = null;
   var accountList = [];
   var picked = null;      // usernames ticked in the player picker (null = not touched yet)
@@ -52,7 +51,6 @@
   function loadGame() {
     return A.api('GET', '/api/scorer/game').then(function (b) {
       game = b.game;
-      onDisplay = b.onDisplay;
       show();
     }).catch(function (err) { $('gameError').textContent = err.message; });
   }
@@ -120,7 +118,7 @@
     if (!players.length) { $('startError').textContent = 'Tick at least one player.'; return; }
     $('startBtn').disabled = true;
     A.api('POST', '/api/scorer/game', { players: players })
-      .then(function (b) { game = b.game; onDisplay = b.onDisplay; picked = null; show(); })
+      .then(function (b) { game = b.game; picked = null; show(); })
       .catch(function (err) { $('startError').textContent = err.message; })
       .then(function () { $('startBtn').disabled = false; });
   });
@@ -208,14 +206,13 @@
     if (editor.hasInvalid()) { alert('Fix the points marked in red first (whole numbers only).'); return; }
     var open = editor.rounds().some(function (r) { return !r.finished; });
     var msg = 'Finish the game? ' + (open ? 'The round in play will be finished too. ' : '')
-      + 'The final totals will be worked out and shown on the display screen.';
+      + 'The final totals will be worked out.';
     if (!confirm(msg)) return;
     $('finishGameBtn').disabled = true;
     flush()
       .then(function () { return A.api('POST', '/api/scorer/game/finish'); })
       .then(function (b) {
         game = b.game;
-        onDisplay = b.onDisplay;
         if (!game) alert('The game had no questions, so it was not saved.');
         show();
       })
@@ -244,20 +241,7 @@
     holder.textContent = '';
     holder.appendChild(ScoreEditor.summaryTable(game));
     $('editResultLink').href = '/scores.html#game=' + encodeURIComponent(game.id);
-    renderDisplayState();
   }
-
-  function renderDisplayState() {
-    $('displayState').textContent = onDisplay ? 'On the display screen' : 'Not on the display';
-    $('displayState').className = 'status' + (onDisplay ? ' live' : '');
-    $('displayToggleBtn').textContent = onDisplay ? 'Hide from display' : 'Show on display';
-  }
-
-  $('displayToggleBtn').addEventListener('click', function () {
-    A.api('POST', '/api/scorer/display', { show: !onDisplay })
-      .then(function (b) { onDisplay = b.onDisplay; renderDisplayState(); })
-      .catch(function (err) { $('resultError').textContent = err.message; });
-  });
 
   $('standingsBtn').addEventListener('click', function () {
     if (game && game.status === 'finished') A.openStandings(game.id);

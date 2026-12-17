@@ -5,6 +5,9 @@
    * Big-screen view: one podium per player (laid out for 4). Each podium lights up the moment
    * that player buzzes and shows their position, their reaction time (from "New question")
    * and the gap to whoever was first. Read-only: it can watch the game but not change it.
+   * It plays the buzzer sound every time a player buzzes (the only screen that makes a sound).
+   * Browsers only allow sound after a click or key press on the page, so the sound button asks
+   * for one click until then.
    */
 
   var SLOTS = 4;
@@ -30,11 +33,9 @@
   var client = null;
   var wakeLock = null;
   var audioCtx = null;
-  var soundOn = false;
+  var soundOn = true;
   var podiumKey = null;   // player ids the podiums were built for
   var podiums = {};       // playerId -> { el, light, num, place, time, gap }
-  var lastQueueLength = 0;
-  var lastBoardKey = null;
 
   if (!token) {
     noAccess('Display screen', 'Open this screen from the admin page with the “Open display screen” button.');
@@ -90,20 +91,14 @@
     else if (state.roundActive) setStatus('Buzzers open', 'live');
     else setStatus('Buzzers locked', 'locked');
 
-    // the scorer's final standings take over the screen, until the buzzers open again
-    var showBoard = !!(state.leaderboard && state.leaderboard.length) && !state.roundActive;
-    $('leaderboard').classList.toggle('hidden', !showBoard);
-    $('podiums').classList.toggle('hidden', showBoard);
-    if (showBoard) renderLeaderboard(state.leaderboard); else lastBoardKey = null;
-
-    var ids = state.players.map(function (p) { return p.playerId + ':' + (p.photoUrl || ''); });
-    var key = ids.join(',');
+    var key = state.players.map(function (p) { return p.playerId; }).join(',');
     if (key !== podiumKey) {
       buildPodiums(state.players);
       podiumKey = key;
     }
 
     var byPlayer = {};
+    var newBuzzes = 0;
     state.queue.forEach(function (q) { byPlayer[q.playerId] = q; });
 
     Object.keys(podiums).forEach(function (id) {
@@ -120,7 +115,11 @@
         p.place.textContent = ordinal(q.rank);
         p.time.textContent = formatReaction(q.reactionMs);
         p.gap.textContent = q.rank === 1 ? 'First to buzz' : formatGap(q.deltaMs) + ' behind';
-        if (!wasBuzzed) fire(p);
+        if (!wasBuzzed) {
+          fire(p);
+          setTimeout(buzzerSound, newBuzzes * 140);   // one buzz each, slightly apart if they arrive together
+          newBuzzes++;
+        }
       } else {
         p.num.textContent = '';
         p.place.textContent = '';
@@ -128,30 +127,6 @@
         p.gap.textContent = '';
       }
     });
-
-    if (lastQueueLength === 0 && state.queue.length > 0) buzzerSound();
-    lastQueueLength = state.queue.length;
-  }
-
-  /** Final standings: revealed from last place up to the winner, once per new set of standings. */
-  function renderLeaderboard(board) {
-    var key = JSON.stringify(board);
-    if (key === lastBoardKey) return;
-    lastBoardKey = key;
-    var list = $('lbList');
-    list.textContent = '';
-    board.forEach(function (e, i) {
-      var li = document.createElement('li');
-      li.className = 'lb-row' + (e.rank === 1 ? ' winner' : '');
-      li.style.setProperty('--delay', ((board.length - 1 - i) * 450) + 'ms'); // last place first
-      var rank = document.createElement('span'); rank.className = 'lb-rank'; rank.textContent = ordinal(e.rank);
-      var name = document.createElement('span'); name.className = 'lb-name'; name.textContent = e.name;
-      var pic = avatarEl(e.photoUrl, e.name, 'avatar lb-avatar');
-      var total = document.createElement('span'); total.className = 'lb-total'; total.textContent = e.total;
-      li.appendChild(rank); li.appendChild(pic); li.appendChild(name); li.appendChild(total);
-      list.appendChild(li);
-    });
-    if (soundOn) setTimeout(buzzerSound, (board.length - 1) * 450 + 200);
   }
 
   function buildPodiums(players) {
@@ -181,7 +156,6 @@
       var time = document.createElement('div'); time.className = 'time';
       var gap = document.createElement('div'); gap.className = 'gap';
       result.appendChild(place); result.appendChild(time); result.appendChild(gap);
-      if (player) plate.appendChild(avatarEl(player.photoUrl, player.playerName, 'avatar podium-avatar'));
       plate.appendChild(name); plate.appendChild(result);
 
       el.appendChild(lamp); el.appendChild(plate);
@@ -191,23 +165,6 @@
         podiums[player.playerId] = { el: el, num: num, place: place, time: time, gap: gap, wave: wave };
       }
     }
-  }
-
-  /** A round profile picture, or the player's initials when there's no photo. */
-  function avatarEl(url, name, cls) {
-    var el;
-    if (url) {
-      el = document.createElement('img');
-      el.src = url;
-      el.alt = '';
-    } else {
-      el = document.createElement('span');
-      var parts = String(name || '?').trim().split(/\s+/);
-      el.textContent = ((parts[0] || '?').charAt(0) + (parts.length > 1 ? parts[parts.length - 1].charAt(0) : '')).toUpperCase();
-      el.setAttribute('aria-hidden', 'true');
-    }
-    el.className = cls + (url ? '' : ' initials');
-    return el;
   }
 
   /** The moment a player buzzes: the lamp flashes and sends out a ring. */
@@ -253,19 +210,40 @@
     $('fullBtn').textContent = document.fullscreenElement ? '⛶ Exit full screen' : '⛶ Full screen';
   });
 
+  var waitingAtPress = false;   // was the button asking for a click when this press started?
   $('soundBtn').addEventListener('click', function () {
-    soundOn = !soundOn;
-    if (soundOn) unlockAudio();
-    $('soundBtn').textContent = soundOn ? '🔊 Sound on' : '🔇 Sound off';
-    $('soundBtn').setAttribute('aria-pressed', String(soundOn));
+    soundOn = waitingAtPress ? true : !soundOn;   // the first click just turns sound on
+    waitingAtPress = false;
+    unlockAudio();
   });
+  // any click or key press on the screen lets the browser play sound from then on
+  function onPress() {
+    waitingAtPress = soundOn && !audioReady();
+    unlockAudio();
+  }
+  document.addEventListener('pointerdown', onPress, true);
+  document.addEventListener('keydown', onPress, true);
+
+  function audioReady() {
+    return !!audioCtx && audioCtx.state === 'running';
+  }
 
   function unlockAudio() {
     try {
       if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      if (audioCtx.state === 'suspended') audioCtx.resume();
+      if (audioCtx.state === 'suspended') audioCtx.resume().then(renderSoundBtn, renderSoundBtn);
     } catch (e) { /* ignore */ }
+    renderSoundBtn();
   }
+
+  function renderSoundBtn() {
+    var btn = $('soundBtn');
+    var waiting = soundOn && !audioReady();
+    btn.textContent = !soundOn ? '🔇 Sound off' : waiting ? '🔈 Click to turn on sound' : '🔊 Sound on';
+    btn.classList.toggle('attention', waiting);
+    btn.setAttribute('aria-pressed', String(soundOn && !waiting));
+  }
+  renderSoundBtn();
 
   /** Game-show style buzzer: two low detuned square waves. */
   function buzzerSound() {

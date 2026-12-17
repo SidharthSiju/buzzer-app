@@ -210,6 +210,7 @@
     wave.classList.add('go');
     if (navigator.vibrate) navigator.vibrate(40);
     $('buzzBtn').disabled = true;
+    $('buzzBtn').classList.add('pressed');   // turns yellow right away, before the server answers
     $('buzzBtn').textContent = '…';
     // safety net: if no answer comes back, restore the button from the last known state
     setTimeout(function () { if (pending && lastState) render(lastState); }, 3000);
